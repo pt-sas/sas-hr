@@ -138,19 +138,10 @@ if (!empty($weightedItems)) {
         $resp = $responses_by_item_id[$itemId] ?? null;
         $score = null;
         if ($resp) {
-            if (!empty($resp->reviewer_response)) {
-                $reviewerPayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                if (isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
-                    $score = (int) round((float) $reviewerPayload['score']);
-                }
-            }
-            if ($score === null && !empty($resp->evaluator_response)) {
-                $evalPayload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                if (isset($evalPayload['score']) && $evalPayload['score'] !== '') {
-                    $score = (int) round((float) $evalPayload['score']);
-                }
-            }
-            if ($score === null && $resp->score !== null) {
+            $activePayload = appraisal_resolve_active_payload($resp, 'readonly');
+            if (isset($activePayload['score']) && $activePayload['score'] !== '') {
+                $score = (int) round((float) $activePayload['score']);
+            } elseif ($resp->score !== null) {
                 $score = (int) round((float) $resp->score);
             }
         }
@@ -191,18 +182,10 @@ if (!empty($singleItems)) {
         $sCfg    = (array) ($sItem['config'] ?? []);
         $sActions = appraisal_parse_actions($sCfg['key_actions'] ?? null);
 
-        $sResp       = $responses_by_item_id[$sItemId] ?? null;
-        $evalPayload = ($sResp && !empty($sResp->evaluator_response))
-            ? (is_string($sResp->evaluator_response) ? json_decode($sResp->evaluator_response, true) : $sResp->evaluator_response)
-            : [];
-        $reviewerPayload = ($sResp && !empty($sResp->reviewer_response))
-            ? (is_string($sResp->reviewer_response) ? json_decode($sResp->reviewer_response, true) : $sResp->reviewer_response)
-            : [];
-
-        $checkedActions = isset($reviewerPayload['checked_actions'])
-            ? $reviewerPayload['checked_actions']
-            : ($evalPayload['checked_actions'] ?? []);
-        $booleanValue   = $reviewerPayload['boolean_value'] ?? $evalPayload['boolean_value'] ?? null;
+        $sResp          = $responses_by_item_id[$sItemId] ?? null;
+        $activePayload  = appraisal_resolve_active_payload($sResp, 'readonly');
+        $checkedActions = $activePayload['checked_actions'] ?? [];
+        $booleanValue   = $activePayload['boolean_value'] ?? null;
 
         if (!empty($sActions)) {
             foreach ($sActions as $kIdx => $ka) {
@@ -300,18 +283,10 @@ $officialRating   = appraisal_rating_meta($scoredBobot > 0 ? (float) $totNilai :
             $sDesc   = !empty($sItem['description']) ? $sItem['description'] : ($sCfg['description'] ?? 'Pemeriksaan standar operasional');
             $sActions = appraisal_parse_actions($sCfg['key_actions'] ?? null);
 
-            $sResp        = $responses_by_item_id[$sItemId] ?? null;
-            $evalPayload  = ($sResp && !empty($sResp->evaluator_response))
-                ? (is_string($sResp->evaluator_response) ? json_decode($sResp->evaluator_response, true) : $sResp->evaluator_response)
-                : [];
-            $reviewerPayload = ($sResp && !empty($sResp->reviewer_response))
-                ? (is_string($sResp->reviewer_response) ? json_decode($sResp->reviewer_response, true) : $sResp->reviewer_response)
-                : [];
-
-            $checkedActions = isset($reviewerPayload['checked_actions'])
-                ? $reviewerPayload['checked_actions']
-                : ($evalPayload['checked_actions'] ?? []);
-            $booleanValue   = $reviewerPayload['boolean_value'] ?? $evalPayload['boolean_value'] ?? null;
+            $sResp          = $responses_by_item_id[$sItemId] ?? null;
+            $activePayload  = appraisal_resolve_active_payload($sResp, 'readonly');
+            $checkedActions = $activePayload['checked_actions'] ?? [];
+            $booleanValue   = $activePayload['boolean_value'] ?? null;
         ?>
         <?php if (!empty($sActions)): ?>
             <?php foreach ($sActions as $kIdx => $ka): ?>

@@ -1192,7 +1192,9 @@ class AppraisalEvaluation extends BaseController
                         $reviewerAvg = $totalActions > 0 ? ($reviewerActionSum / $totalActions) : 3.00;
                         $hrAvg       = $totalActions > 0 ? ($hrActionSum / $totalActions) : 3.00;
                     } else {
-                        $evalAvg      = ($resp && $resp->score !== null) ? (float) $resp->score : 3.00;
+                        $evalAvg      = (isset($evalPayload['score']) && $evalPayload['score'] !== '')
+                            ? (float) $evalPayload['score']
+                            : (($resp && $resp->score !== null) ? (float) $resp->score : 3.00);
                         $reviewerAvg  = $evalAvg;
                         $isOverridden = false;
                         if ($isReviewerReviewed && isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
@@ -1346,7 +1348,7 @@ class AppraisalEvaluation extends BaseController
 
         if ($isReviewerReviewed) {
             $reviewerFinalOverall = $reviewerTotalWeight > 0 ? ($reviewerTotalWeightedScore / $reviewerTotalWeight) : 3.00;
-            if ($appraisal->final_score !== null && !empty($appraisal->reviewer_reviewed_at) && (float) $appraisal->final_score > 0) {
+            if (! $isHrIntervened && $appraisal->final_score !== null && !empty($appraisal->reviewer_reviewed_at) && (float) $appraisal->final_score > 0) {
                 $reviewerFinalOverall = (float) $appraisal->final_score;
             }
             $reviewerFinalOverall = max(0.00, min(4.00, round($reviewerFinalOverall, 2)));

@@ -124,27 +124,22 @@ class AppraisalScoringServices extends BaseServices
 
             $score = $resp->score !== null ? (float) $resp->score : null;
 
-            // If score is not yet set in normalized column, check Reviewer or evaluator payload
+            // If score is not yet set in normalized column, check HR, Reviewer, or Evaluator payload
             if ($score === null) {
-                if (! empty($resp->reviewer_response)) {
-                    $reviewerPayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                    if (isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
-                        $score = (float) $reviewerPayload['score'];
-                    } elseif (! empty($reviewerPayload['action_scores']) && is_array($reviewerPayload['action_scores'])) {
-                        $validActs = array_filter($reviewerPayload['action_scores'], 'is_numeric');
-                        if (! empty($validActs)) {
-                            $score = array_sum($validActs) / count($validActs);
-                        }
+                foreach (['hr_response', 'reviewer_response', 'evaluator_response'] as $field) {
+                    if (empty($resp->{$field})) {
+                        continue;
                     }
-                }
-                if ($score === null && ! empty($resp->evaluator_response)) {
-                    $evalPayload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                    if (isset($evalPayload['score']) && $evalPayload['score'] !== '') {
-                        $score = (float) $evalPayload['score'];
-                    } elseif (! empty($evalPayload['action_scores']) && is_array($evalPayload['action_scores'])) {
-                        $validActs = array_filter($evalPayload['action_scores'], 'is_numeric');
+                    $payload = is_string($resp->{$field}) ? json_decode($resp->{$field}, true) : $resp->{$field};
+                    if (isset($payload['score']) && $payload['score'] !== '') {
+                        $score = (float) $payload['score'];
+                        break;
+                    }
+                    if (! empty($payload['action_scores']) && is_array($payload['action_scores'])) {
+                        $validActs = array_filter($payload['action_scores'], 'is_numeric');
                         if (! empty($validActs)) {
                             $score = array_sum($validActs) / count($validActs);
+                            break;
                         }
                     }
                 }

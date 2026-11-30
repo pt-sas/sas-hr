@@ -230,15 +230,8 @@
                                 $resp  = $responses_by_item_id[$itemId] ?? null;
                                 $score = null;
                                 if ($resp) {
-                                    if (! empty($resp->reviewer_response)) {
-                                        $payload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                        $score   = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif (! empty($resp->evaluator_response)) {
-                                        $payload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                                        $score   = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif ($resp->score !== null) {
-                                        $score = (float) $resp->score;
-                                    }
+                                    $payload = appraisal_resolve_active_payload($resp, 'readonly');
+                                    $score   = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
                                 }
                                 $nilai     = $score !== null ? ($bobot * $score) : 0.0;
                                 $totBobot += $bobot;
@@ -294,15 +287,8 @@
                                 $resp       = $responses_by_item_id[$itemId] ?? null;
                                 $savedScore = null;
                                 if ($resp) {
-                                    if ($userMode === 'REVIEWER' && ! empty($resp->reviewer_response)) {
-                                        $payload    = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                        $savedScore = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif (! empty($resp->evaluator_response)) {
-                                        $payload    = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                                        $savedScore = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif ($resp->score !== null) {
-                                        $savedScore = (float) $resp->score;
-                                    }
+                                    $payload    = appraisal_resolve_active_payload($resp, $displayMode, $userMode);
+                                    $savedScore = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
                                 }
                             ?>
                             <tr class="operator-aspect-row" data-item-id="<?= $itemId ?>" data-weight="<?= $weight ?>">

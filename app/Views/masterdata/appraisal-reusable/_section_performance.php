@@ -106,6 +106,33 @@
                         <span class="text-muted small">Menunggu Peninjau</span>
                     <?php endif; ?>
                 </div>
+                <?php if (! empty($is_hr_intervened) && ($hr_overall_score ?? null) !== null): ?>
+                    <?php
+                        $hrBaseOverall = (! empty($is_reviewer_reviewed) && $reviewer_overall_score !== null)
+                            ? (float) $reviewer_overall_score
+                            : (float) $eval_overall_score;
+                        $hrDelta       = round((float) $hr_overall_score - $hrBaseOverall, 2);
+                        $hrBarColor    = '';
+                        if ($hrDelta > 0) {
+                            $hrBarColor = 'color: #059669; border-color: #a7f3d0; background: #ecfdf5; font-weight: 700;';
+                        } elseif ($hrDelta < 0) {
+                            $hrBarColor = 'color: #dc2626; border-color: #fecaca; background: #fef2f2; font-weight: 700;';
+                        }
+                    ?>
+                    <span class="text-muted font-weight-bold">|</span>
+                    <div class="d-inline-flex align-items-center" style="gap: 8px;">
+                        <span class="text-muted font-weight-bold">HR =</span>
+                        <span class="ap-score-num" style="<?= $hrBarColor ?>">
+                            <?= number_format((float) $hr_overall_score, 2) ?>
+                        </span>
+                        <span class="ap-rating <?= esc($hr_rating['class'] ?? '') ?>"><?= esc($hr_rating['label'] ?? '-') ?></span>
+                        <?php if ($hrDelta != 0.0): ?>
+                            <span class="font-weight-bold ml-1" style="color: <?= $hrDelta > 0 ? '#059669' : '#dc2626' ?>; font-size: 13px;">
+                                (<?= ($hrDelta > 0 ? '+' : '') . number_format($hrDelta, 2) ?>)
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
     <?php elseif ($displayMode === 'edit'): ?>
@@ -352,20 +379,7 @@
                             $itemWeight  = (float) ($item['weight'] ?? 1.0);
 
                             $resp          = $responses_by_item_id[$itemId] ?? null;
-                            $activePayload = [];
-                            if ($displayMode === 'readonly') {
-                                if ($resp && ! empty($resp->reviewer_response)) {
-                                    $activePayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                } elseif ($resp && ! empty($resp->evaluator_response)) {
-                                    $activePayload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                                }
-                            } else {
-                                if ($userMode === 'REVIEWER' && ! empty($resp->reviewer_response)) {
-                                    $activePayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                } elseif ($resp && ! empty($resp->evaluator_response)) {
-                                    $activePayload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                                }
-                            }
+                            $activePayload = appraisal_resolve_active_payload($resp, $displayMode, $userMode);
 
                             $savedActionScores = $activePayload['action_scores'] ?? [];
                             $savedItemScore    = null;

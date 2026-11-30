@@ -27,6 +27,50 @@ if (! function_exists('appraisal_format_period')) {
     }
 }
 
+if (! function_exists('appraisal_resolve_active_payload')) {
+    /**
+     * Resolve the active response payload for an item based on display/user mode.
+     * Priority:
+     * - readonly / HR: hr_response -> reviewer_response -> evaluator_response
+     * - REVIEWER: reviewer_response -> evaluator_response
+     * - EVALUATOR (default): evaluator_response
+     *
+     * @param object|null $resp
+     */
+    function appraisal_resolve_active_payload($resp, string $displayMode = 'readonly', string $userMode = ''): array
+    {
+        if (empty($resp)) {
+            return [];
+        }
+
+        $decode = static function ($raw): array {
+            if (empty($raw)) {
+                return [];
+            }
+            $decoded = is_string($raw) ? json_decode($raw, true) : (array) $raw;
+            return is_array($decoded) ? $decoded : [];
+        };
+
+        $mode = strtoupper(trim($userMode));
+        if ($displayMode === 'readonly' || $mode === 'HR') {
+            $candidates = [$resp->hr_response ?? null, $resp->reviewer_response ?? null, $resp->evaluator_response ?? null];
+        } elseif ($mode === 'REVIEWER') {
+            $candidates = [$resp->reviewer_response ?? null, $resp->evaluator_response ?? null];
+        } else {
+            $candidates = [$resp->evaluator_response ?? null];
+        }
+
+        foreach ($candidates as $raw) {
+            $payload = $decode($raw);
+            if (! empty($payload)) {
+                return $payload;
+            }
+        }
+
+        return [];
+    }
+}
+
 if (! function_exists('appraisal_parse_actions')) {
     /**
      * Parse key_actions / checklist items from JSON string, newline-delimited text, or array.
@@ -261,15 +305,8 @@ if (! function_exists('appraisal_extract_complete_summary')) {
                     }
                     $score = null;
                     if ($resp) {
-                        if (! empty($resp->reviewer_response)) {
-                            $p     = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                            $score = isset($p['score']) ? (float) $p['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                        } elseif (! empty($resp->evaluator_response)) {
-                            $p     = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                            $score = isset($p['score']) ? (float) $p['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                        } elseif ($resp->score !== null) {
-                            $score = (float) $resp->score;
-                        }
+                        $p     = appraisal_resolve_active_payload($resp, 'readonly');
+                        $score = isset($p['score']) ? (float) $p['score'] : ($resp->score !== null ? (float) $resp->score : null);
                     }
 
                     $itemText = $cleanText((string) ($item['description'] ?? $item['title'] ?? ''));
@@ -286,12 +323,7 @@ if (! function_exists('appraisal_extract_complete_summary')) {
                         $totBobot += $bobot;
                     }
                 } elseif ($inputType === 'SINGLE_CHECKLIST' && $resp) {
-                    $p = [];
-                    if (! empty($resp->reviewer_response)) {
-                        $p = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                    } elseif (! empty($resp->evaluator_response)) {
-                        $p = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                    }
+                    $p = appraisal_resolve_active_payload($resp, 'readonly');
                     $isChecked = (isset($p['boolean_value']) && in_array(strtoupper((string) $p['boolean_value']), ['Y', '1', 'TRUE'], true))
                         || ! empty($p['checked_actions']);
                     if ($isChecked) {
@@ -333,12 +365,7 @@ if (! function_exists('appraisal_extract_complete_summary')) {
             $inputType = strtoupper($item['input_type'] ?? 'SCORE');
             $actions   = appraisal_parse_actions($cfg['key_actions'] ?? null);
             $resp      = $responsesByItemId[$itemId] ?? null;
-            $payload   = [];
-            if ($resp && ! empty($resp->reviewer_response)) {
-                $payload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-            } elseif ($resp && ! empty($resp->evaluator_response)) {
-                $payload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-            }
+            $payload   = appraisal_resolve_active_payload($resp, 'readonly');
 
             if ($inputType === 'BOOLEAN') {
                 $checkedActions = $payload['checked_actions'] ?? [];

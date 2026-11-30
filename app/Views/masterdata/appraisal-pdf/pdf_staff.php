@@ -184,12 +184,7 @@ $itemsKompetensiTambahan = [];
                 $actions     = appraisal_parse_actions($cfg['key_actions'] ?? null);
 
                 $resp          = $responses_by_item_id[$itemId] ?? null;
-                $activePayload = [];
-                if ($resp && !empty($resp->reviewer_response)) {
-                    $activePayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                } elseif ($resp && !empty($resp->evaluator_response)) {
-                    $activePayload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                }
+                $activePayload = appraisal_resolve_active_payload($resp, 'readonly');
 
                 $savedActionScores = $activePayload['action_scores'] ?? [];
                 $savedItemScore    = null;
@@ -307,18 +302,10 @@ $itemsKompetensiTambahan = [];
                 $bTitle       = !empty($bCfg['competency']) ? $bCfg['competency'] : (!empty($bItem['title']) ? $bItem['title'] : ('Kompetensi ' . ($bIdx + 1)));
                 $bKeyActions  = appraisal_parse_actions($bCfg['key_actions'] ?? null);
 
-                $bResp       = $responses_by_item_id[$bItemId] ?? null;
-                $evalPayload = ($bResp && !empty($bResp->evaluator_response))
-                    ? (is_string($bResp->evaluator_response) ? json_decode($bResp->evaluator_response, true) : $bResp->evaluator_response)
-                    : [];
-                $reviewerPayload = ($bResp && !empty($bResp->reviewer_response))
-                    ? (is_string($bResp->reviewer_response) ? json_decode($bResp->reviewer_response, true) : $bResp->reviewer_response)
-                    : [];
-
-                $checkedActions = isset($reviewerPayload['checked_actions'])
-                    ? $reviewerPayload['checked_actions']
-                    : ($evalPayload['checked_actions'] ?? []);
-                $booleanValue   = $reviewerPayload['boolean_value'] ?? $evalPayload['boolean_value'] ?? null;
+                $bResp          = $responses_by_item_id[$bItemId] ?? null;
+                $activePayload  = appraisal_resolve_active_payload($bResp, 'readonly');
+                $checkedActions = $activePayload['checked_actions'] ?? [];
+                $booleanValue   = $activePayload['boolean_value'] ?? null;
 
                 $totalActions = !empty($bKeyActions) ? count($bKeyActions) : 1;
             ?>

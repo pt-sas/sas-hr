@@ -333,8 +333,13 @@ class AppraisalGeneratorServices extends BaseServices
             ->get()
             ->getResultArray();
 
+        // Resolve evaluator/reviewer names across all employees (e.g., DIREKSI are excluded as appraisees but still act as evaluators/reviewers)
         $empNameMap = [];
-        foreach ($employees as $e) {
+        $allEmployees = $db->table('md_employee')
+            ->select('md_employee_id, fullname')
+            ->get()
+            ->getResultArray();
+        foreach ($allEmployees as $e) {
             $empNameMap[(int) $e['md_employee_id']] = $e['fullname'];
         }
 

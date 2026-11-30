@@ -236,28 +236,10 @@
                             $bDef        = ! empty($bItem['description']) ? $bItem['description'] : (! empty($bCfg['definition']) ? $bCfg['definition'] : '-');
                             $bKeyActions = appraisal_parse_actions($bCfg['key_actions'] ?? null);
 
-                            $bResp       = $responses_by_item_id[$bItemId] ?? null;
-                            $evalPayload = ($bResp && ! empty($bResp->evaluator_response))
-                                ? (is_string($bResp->evaluator_response) ? json_decode($bResp->evaluator_response, true) : $bResp->evaluator_response)
-                                : [];
-                            $reviewerPayload = ($bResp && ! empty($bResp->reviewer_response))
-                                ? (is_string($bResp->reviewer_response) ? json_decode($bResp->reviewer_response, true) : $bResp->reviewer_response)
-                                : [];
-
-                            if ($displayMode === 'readonly') {
-                                $checkedActions = ! empty($reviewerPayload) && isset($reviewerPayload['checked_actions'])
-                                    ? $reviewerPayload['checked_actions']
-                                    : ($evalPayload['checked_actions'] ?? []);
-                                $booleanValue   = $reviewerPayload['boolean_value'] ?? $evalPayload['boolean_value'] ?? null;
-                            } elseif ($userMode === 'REVIEWER') {
-                                $checkedActions = isset($reviewerPayload['checked_actions'])
-                                    ? $reviewerPayload['checked_actions']
-                                    : ($evalPayload['checked_actions'] ?? []);
-                                $booleanValue   = $reviewerPayload['boolean_value'] ?? $evalPayload['boolean_value'] ?? null;
-                            } else {
-                                $checkedActions = $evalPayload['checked_actions'] ?? [];
-                                $booleanValue   = $evalPayload['boolean_value'] ?? null;
-                            }
+                            $bResp          = $responses_by_item_id[$bItemId] ?? null;
+                            $activePayload  = appraisal_resolve_active_payload($bResp, $displayMode, $userMode);
+                            $checkedActions = $activePayload['checked_actions'] ?? [];
+                            $booleanValue   = $activePayload['boolean_value'] ?? null;
 
                             $totalActions = ! empty($bKeyActions) ? count($bKeyActions) : 1;
                         ?>
