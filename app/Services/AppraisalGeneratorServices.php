@@ -41,7 +41,9 @@ class AppraisalGeneratorServices extends BaseServices
 
         $db              = \Config\Database::connect();
         $minTenureMonths = 6;
-        $cutoffDate      = date('Y-m-d', strtotime("-{$minTenureMonths} months"));
+        $referenceDate   = $this->resolveReferenceDate($cycle);
+        $cutoffDate      = date('Y-m-d', strtotime("-{$minTenureMonths} months", strtotime($referenceDate)));
+        $refDateEsc      = $db->escape($referenceDate);
 
         // NOTE: Edit to exclude the DIREKSI
         // Query all active employees with current org structure (deduplicated by employee)
@@ -51,18 +53,18 @@ class AppraisalGeneratorServices extends BaseServices
                 e.md_levelling_id, 
                 e.md_position_id, 
                 e.superior_id,
-                GROUP_CONCAT(DISTINCT eb.md_branch_id) as branch_ids,
-                GROUP_CONCAT(DISTINCT ed.md_division_id) as division_ids
+                GROUP_CONCAT(DISTINCT eb.md_branch_id ORDER BY eb.md_branch_id ASC) as branch_ids,
+                GROUP_CONCAT(DISTINCT ed.md_division_id ORDER BY ed.md_division_id ASC) as division_ids
             ')
-            ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
+            ->join('md_employee_branch eb', "eb.md_employee_id = e.md_employee_id AND eb.isactive = 'Y'", 'left')
+            ->join('md_employee_division ed', "ed.md_employee_id = e.md_employee_id AND ed.isactive = 'Y'", 'left')
             ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
             ->join('md_status s', 's.md_status_id = e.md_status_id', 'left')
             ->where('e.isactive', 'Y')
             // Only include md.status_id of PERMANENT and KONTRAK
             ->whereIn('UPPER(s.name)', ['PERMANENT', 'KONTRAK'])
             ->where('(l.name IS NULL OR UPPER(l.name) != "DIREKSI")')
-            ->where('(e.resigndate IS NULL OR e.resigndate > CURDATE() OR CAST(e.resigndate AS CHAR) = "0000-00-00")');
+            ->where("(e.resigndate IS NULL OR e.resigndate > {$refDateEsc} OR CAST(e.resigndate AS CHAR) = '0000-00-00')");
 
         if ($minTenureMonths > 0) {
             $empQuery->where('e.registerdate IS NOT NULL')
@@ -83,8 +85,9 @@ class AppraisalGeneratorServices extends BaseServices
         $skippedCount   = 0;
         $errors         = [];
 
-        // Cache resolved template snapshots in memory to prevent redundant queries
-        $templateCache = [];
+        // Cache validated template IDs and employee hierarchy once for the whole batch
+        $validatedTemplates = [];
+        [$empMap, $managerLevelId] = self::buildHierarchyLookup($db);
 
         foreach ($employees as $employee) {
             $employeeId = (int) $employee['md_employee_id'];
@@ -103,20 +106,24 @@ class AppraisalGeneratorServices extends BaseServices
             $db->transBegin();
 
             try {
-                $branchIds   = !empty($employee['branch_ids']) ? explode(',', $employee['branch_ids']) : [];
-                $divisionIds = !empty($employee['division_ids']) ? explode(',', $employee['division_ids']) : [];
+                $branchIds   = !empty($employee['branch_ids']) ? array_map('intval', explode(',', $employee['branch_ids'])) : [];
+                $divisionIds = !empty($employee['division_ids']) ? array_map('intval', explode(',', $employee['division_ids'])) : [];
                 $levellingId = (int) ($employee['md_levelling_id'] ?? 0);
                 $positionId  = (int) ($employee['md_position_id'] ?? 0);
 
-                // Primary branch/division for snapshot
-                $branchId    = !empty($branchIds) ? (int) $branchIds[0] : 0;
-                $divisionId  = !empty($divisionIds) ? (int) $divisionIds[0] : 0;
+                // 2. Resolve target published template & matched scopes based on Branch, Division, Levelling, Position
+                $resolved   = $this->resolverService->resolveTemplateDetails($branchIds, $divisionIds, $levellingId, $positionId);
+                $templateId = (int) $resolved['template']['md_appraisal_template_id'];
+                $tplScopes  = $resolved['scopes'] ?? [];
 
-                // 2. Resolve target published template ID based on Branch, Division, Levelling, Position
-                $templateId = $this->resolverService->resolveTemplateId($branchIds, $divisionIds, $levellingId, $positionId);
+                // Prefer the branch/division that actually matched the resolved template's scope
+                $matchedBranches  = !empty($tplScopes['BRANCH']) ? array_values(array_intersect($branchIds, $tplScopes['BRANCH'])) : [];
+                $matchedDivisions = !empty($tplScopes['DIVISION']) ? array_values(array_intersect($divisionIds, $tplScopes['DIVISION'])) : [];
+                $branchId         = !empty($matchedBranches) ? (int) $matchedBranches[0] : (!empty($branchIds) ? (int) $branchIds[0] : 0);
+                $divisionId       = !empty($matchedDivisions) ? (int) $matchedDivisions[0] : (!empty($divisionIds) ? (int) $divisionIds[0] : 0);
 
-                // 3. Load or build template JSON snapshot
-                if (! isset($templateCache[$templateId])) {
+                // 3. Validate template schema_json once per template ID
+                if (! isset($validatedTemplates[$templateId])) {
                     $template = $this->templateModel->find($templateId);
 
                     $schema = [];
@@ -130,34 +137,20 @@ class AppraisalGeneratorServices extends BaseServices
                         throw new ValidationException("Template ID {$templateId} tidak memiliki struktur schema_json yang valid.");
                     }
 
-                    $expanded = AppraisalTemplateServices::expandSchema($schema, $template);
-                    $tplMeta  = $expanded['template'];
-                    if (empty($tplMeta['target_group'])) {
-                        $tplMeta['target_group'] = strtoupper((string) ($template->target_group ?? 'PERMANENT'));
-                    }
-
-                    $templateCache[$templateId] = [
-                        'snapshot' => [
-                            'template' => $tplMeta,
-                            'sections' => $schema['sections'],
-                        ],
-                        'items' => $expanded['items'],
-                    ];
+                    $validatedTemplates[$templateId] = true;
                 }
 
-                $cachedData = $templateCache[$templateId];
-
-                // 4. Create Appraisal Header with Frozen Snapshots
+                // 4. Create Appraisal Header with Frozen Organizational Snapshots
                 $appraisal = new Appraisal();
                 $appraisal->md_appraisal_cycle_id    = $cycleId;
                 $appraisal->md_appraisal_template_id = $templateId;
                 $appraisal->md_employee_id           = $employeeId;
 
-                // Deduce hierarchy (Evaluator/Manager & Reviewer)
-                $hierarchy   = $this->employeeModel->getAppraisalHierarchy($employeeId);
+                // Deduce hierarchy (Evaluator/Manager & Reviewer) from preloaded map (active & non-resigned only)
+                $hierarchy   = self::resolveHierarchyFromMap($employeeId, $empMap, $managerLevelId, (int) ($employee['superior_id'] ?? 0), $referenceDate);
                 $evaluatorId = (int) ($hierarchy['manager_id'] ?? 0);
-                if ($evaluatorId <= 0 && ! empty($employee['superior_id'])) {
-                    $evaluatorId = (int) $employee['superior_id'];
+                if ($evaluatorId <= 0) {
+                    throw new BusinessException('Atasan langsung (evaluator) belum terdata atau tidak aktif.');
                 }
                 $reviewerId = (int) ($hierarchy['reviewer_id'] ?? 0);
 
@@ -165,11 +158,10 @@ class AppraisalGeneratorServices extends BaseServices
                 $appraisal->snapshot_branch_id    = $branchId ?: null;
                 $appraisal->snapshot_division_id  = $divisionId;
                 $appraisal->snapshot_position_id  = $positionId;
+                $appraisal->snapshot_levelling_id = $levellingId > 0 ? $levellingId : null;
                 $appraisal->snapshot_evaluator_id = $evaluatorId;
                 $appraisal->snapshot_reviewer_id  = $reviewerId > 0 ? $reviewerId : null;
 
-                // Freeze template JSON structure
-                $appraisal->template_snapshot     = $cachedData['snapshot'];
                 $appraisal->status                = M_Appraisal::STATUS_DRAFT_EVALUATOR;
                 $appraisal->created_by            = $userId;
                 $appraisal->updated_by            = $userId;
@@ -193,6 +185,7 @@ class AppraisalGeneratorServices extends BaseServices
             'total_processed' => count($employees),
             'generated'       => $generatedCount,
             'skipped'         => $skippedCount,
+            'failed'          => count($errors),
             'errors'          => $errors,
         ];
     }
@@ -229,7 +222,7 @@ class AppraisalGeneratorServices extends BaseServices
                 ->join('md_branch b', 'b.md_branch_id = a.snapshot_branch_id', 'left')
                 ->join('md_division d', 'd.md_division_id = a.snapshot_division_id', 'left')
                 ->join('md_position p', 'p.md_position_id = a.snapshot_position_id', 'left')
-                ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
+                ->join('md_levelling l', 'l.md_levelling_id = a.snapshot_levelling_id', 'left')
                 ->join('md_appraisal_template t', 't.md_appraisal_template_id = a.md_appraisal_template_id', 'left')
                 ->join('md_employee sup', 'sup.md_employee_id = a.snapshot_evaluator_id', 'left')
                 ->join('md_employee rev', 'rev.md_employee_id = a.snapshot_reviewer_id', 'left')
@@ -291,7 +284,9 @@ class AppraisalGeneratorServices extends BaseServices
 
         // CASE 2: DRAFT CYCLE OR GENERAL SIMULATION
         $minTenureMonths = 6;
-        $cutoffDate      = date('Y-m-d', strtotime("-{$minTenureMonths} months"));
+        $referenceDate   = $this->resolveReferenceDate($cycle);
+        $cutoffDate      = date('Y-m-d', strtotime("-{$minTenureMonths} months", strtotime($referenceDate)));
+        $refDateEsc      = $db->escape($referenceDate);
 
         $empQuery = $db->table('md_employee e')
             ->select("
@@ -303,14 +298,14 @@ class AppraisalGeneratorServices extends BaseServices
                 e.md_position_id, 
                 p.name as position_name, 
                 e.superior_id,
-                GROUP_CONCAT(DISTINCT eb.md_branch_id) as branch_ids,
+                GROUP_CONCAT(DISTINCT eb.md_branch_id ORDER BY eb.md_branch_id ASC) as branch_ids,
                 GROUP_CONCAT(DISTINCT b.name ORDER BY b.name SEPARATOR ', ') as branch_name,
-                GROUP_CONCAT(DISTINCT ed.md_division_id) as division_ids,
+                GROUP_CONCAT(DISTINCT ed.md_division_id ORDER BY ed.md_division_id ASC) as division_ids,
                 GROUP_CONCAT(DISTINCT d.name ORDER BY d.name SEPARATOR ', ') as division_name
             ")
-            ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
+            ->join('md_employee_branch eb', "eb.md_employee_id = e.md_employee_id AND eb.isactive = 'Y'", 'left')
             ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-            ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
+            ->join('md_employee_division ed', "ed.md_employee_id = e.md_employee_id AND ed.isactive = 'Y'", 'left')
             ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
             ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
             ->join('md_position p', 'p.md_position_id = e.md_position_id', 'left')
@@ -319,7 +314,7 @@ class AppraisalGeneratorServices extends BaseServices
             // Only include md.status_id of PERMANENT and KONTRAK
             ->whereIn('UPPER(s.name)', ['PERMANENT', 'KONTRAK'])
             ->where('(l.name IS NULL OR UPPER(l.name) != "DIREKSI")')
-            ->where('(e.resigndate IS NULL OR e.resigndate > CURDATE() OR CAST(e.resigndate AS CHAR) = "0000-00-00")');
+            ->where("(e.resigndate IS NULL OR e.resigndate > {$refDateEsc} OR CAST(e.resigndate AS CHAR) = '0000-00-00')");
 
         if ($minTenureMonths > 0) {
             $empQuery->where('e.registerdate IS NOT NULL')
@@ -333,14 +328,11 @@ class AppraisalGeneratorServices extends BaseServices
             ->get()
             ->getResultArray();
 
-        // Resolve evaluator/reviewer names across all employees (e.g., DIREKSI are excluded as appraisees but still act as evaluators/reviewers)
+        // Resolve evaluator/reviewer names and hierarchy once in memory (avoids N+1 per employee)
+        [$empMap, $managerLevelId] = self::buildHierarchyLookup($db);
         $empNameMap = [];
-        $allEmployees = $db->table('md_employee')
-            ->select('md_employee_id, fullname')
-            ->get()
-            ->getResultArray();
-        foreach ($allEmployees as $e) {
-            $empNameMap[(int) $e['md_employee_id']] = $e['fullname'];
+        foreach ($empMap as $eId => $eRow) {
+            $empNameMap[$eId] = $eRow['fullname'];
         }
 
         $templateCache = [];
@@ -360,10 +352,9 @@ class AppraisalGeneratorServices extends BaseServices
         if ($cycle) {
             $cycleIdVal = is_object($cycle) ? ($cycle->md_appraisal_cycle_id ?? 0) : ($cycle['md_appraisal_cycle_id'] ?? 0);
             $existingAppraisals = $db->table('md_appraisal a')
-                ->select('a.md_appraisal_id, a.md_employee_id, a.md_appraisal_template_id, a.snapshot_evaluator_id, a.snapshot_reviewer_id, a.status, t.title as template_title, t.template_code, t.status as template_status')
+                ->select('a.md_appraisal_id, a.md_employee_id, a.md_appraisal_template_id, a.snapshot_evaluator_id, a.snapshot_reviewer_id, a.status, a.isactive, t.title as template_title, t.template_code, t.status as template_status')
                 ->join('md_appraisal_template t', 't.md_appraisal_template_id = a.md_appraisal_template_id', 'left')
                 ->where('a.md_appraisal_cycle_id', (int) $cycleIdVal)
-                ->where('a.isactive', 'Y')
                 ->get()
                 ->getResultArray();
             foreach ($existingAppraisals as $app) {
@@ -406,10 +397,16 @@ class AppraisalGeneratorServices extends BaseServices
                     ? $empNameMap[$reviewerId]
                     : ($reviewerId > 0 ? "Karyawan #{$reviewerId}" : '-');
 
-                $readiness  = 'ALREADY_GENERATED';
-                $appStatus  = $existingApp['status'] ?? M_Appraisal::STATUS_PENILAIAN;
-                $statusNote = 'Form telah aktif (' . $appStatus . ')';
-                $generatedCount++;
+                if (($existingApp['isactive'] ?? 'Y') !== 'Y') {
+                    $readiness  = 'INCOMPLETE';
+                    $statusNote = 'Form nonaktif (isactive=N) sudah ada di siklus ini';
+                    $incompleteCount++;
+                } else {
+                    $readiness  = 'ALREADY_GENERATED';
+                    $appStatus  = $existingApp['status'] ?? M_Appraisal::STATUS_PENILAIAN;
+                    $statusNote = 'Form telah aktif (' . $appStatus . ')';
+                    $generatedCount++;
+                }
             } else {
                 $resolvedTplId     = 0;
                 $resolvedTplName   = '-';
@@ -424,11 +421,8 @@ class AppraisalGeneratorServices extends BaseServices
                     $resolvedTplStatus = 'NONE';
                 }
 
-                $hierarchy   = $this->employeeModel->getAppraisalHierarchy($empId);
+                $hierarchy   = self::resolveHierarchyFromMap($empId, $empMap, $managerLevelId, (int) ($emp['superior_id'] ?? 0), $referenceDate);
                 $evaluatorId = (int) ($hierarchy['manager_id'] ?? 0);
-                if ($evaluatorId <= 0 && !empty($emp['superior_id'])) {
-                    $evaluatorId = (int) $emp['superior_id'];
-                }
                 $evaluatorName = ($evaluatorId > 0 && isset($empNameMap[$evaluatorId]))
                     ? $empNameMap[$evaluatorId]
                     : ($evaluatorId > 0 ? "Karyawan #{$evaluatorId}" : '-');
@@ -502,6 +496,127 @@ class AppraisalGeneratorServices extends BaseServices
             ] : null,
             'summary' => $summary,
             'rows'    => $rows,
+        ];
+    }
+
+    /**
+     * Resolve the cycle reference date (cycle start_date when available, else today).
+     */
+    private function resolveReferenceDate($cycle = null): string
+    {
+        $startDate = null;
+        if ($cycle) {
+            $startDate = is_object($cycle) ? ($cycle->start_date ?? null) : ($cycle['start_date'] ?? null);
+        }
+        $baseTs = (! empty($startDate) && strtotime((string) $startDate) !== false)
+            ? strtotime((string) $startDate)
+            : time();
+
+        return date('Y-m-d', $baseTs);
+    }
+
+    /**
+     * Preload employee map and MANAGER levelling ID once per batch to eliminate N+1 hierarchy queries.
+     *
+     * @return array{0: array<int, array>, 1: int}
+     */
+    public static function buildHierarchyLookup($db): array
+    {
+        $allEmployees = $db->table('md_employee')
+            ->select('md_employee_id, fullname, md_levelling_id, superior_id, isactive, resigndate')
+            ->get()
+            ->getResultArray();
+
+        $empMap = [];
+        foreach ($allEmployees as $e) {
+            $empMap[(int) $e['md_employee_id']] = $e;
+        }
+
+        $lvlManager = $db->table('md_levelling')
+            ->select('md_levelling_id')
+            ->where('UPPER(name)', 'MANAGER')
+            ->get()
+            ->getRowArray();
+        $managerLevelId = $lvlManager ? (int) $lvlManager['md_levelling_id'] : 0;
+
+        return [$empMap, $managerLevelId];
+    }
+
+    /**
+     * Check whether an employee record from $empMap is active and not resigned as of $referenceDate.
+     */
+    public static function isEmployeeActiveAt(?array $emp, string $referenceDate): bool
+    {
+        if (! $emp || ($emp['isactive'] ?? 'N') !== 'Y') {
+            return false;
+        }
+        $resign = (string) ($emp['resigndate'] ?? '');
+        if ($resign !== '' && $resign !== '0000-00-00' && substr($resign, 0, 10) <= $referenceDate) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * In-memory equivalent of M_Employee::getAppraisalHierarchy() with active/non-resigned evaluator guard.
+     *
+     * @return array{manager_id: int, reviewer_id: int}
+     */
+    public static function resolveHierarchyFromMap(
+        int $employeeId,
+        array $empMap,
+        int $managerLevelId,
+        int $fallbackSuperiorId = 0,
+        ?string $referenceDate = null
+    ): array {
+        $refDate = $referenceDate ?: date('Y-m-d');
+        $emp     = $empMap[$employeeId] ?? null;
+        if (! $emp) {
+            $fb = ($fallbackSuperiorId > 0 && self::isEmployeeActiveAt($empMap[$fallbackSuperiorId] ?? null, $refDate))
+                ? $fallbackSuperiorId
+                : 0;
+            return ['manager_id' => $fb, 'reviewer_id' => 0];
+        }
+
+        $managerId  = 0;
+        $superiorId = (int) ($emp['superior_id'] ?? 0);
+        $level      = (int) ($emp['md_levelling_id'] ?? 0);
+        $maxLoop    = 6;
+
+        if ($managerLevelId > 0) {
+            while ($level > $managerLevelId && $maxLoop-- > 0) {
+                if ($superiorId <= 0 || ! isset($empMap[$superiorId])) {
+                    break;
+                }
+                $sup        = $empMap[$superiorId];
+                $superiorId = (int) ($sup['superior_id'] ?? 0);
+                $level      = (int) ($sup['md_levelling_id'] ?? 0);
+                if ($level === $managerLevelId && self::isEmployeeActiveAt($sup, $refDate)) {
+                    $managerId = (int) $sup['md_employee_id'];
+                }
+            }
+        }
+
+        if ($managerId <= 0) {
+            $directSup = (int) ($emp['superior_id'] ?? 0);
+            $candidate = $directSup > 0 ? $directSup : ($fallbackSuperiorId > 0 ? $fallbackSuperiorId : 0);
+            if ($candidate > 0 && self::isEmployeeActiveAt($empMap[$candidate] ?? null, $refDate)) {
+                $managerId = $candidate;
+            }
+        }
+
+        $reviewerId = 0;
+        if ($managerId > 0 && isset($empMap[$managerId])) {
+            $revCandidate = (int) ($empMap[$managerId]['superior_id'] ?? 0);
+            if ($revCandidate > 0 && self::isEmployeeActiveAt($empMap[$revCandidate] ?? null, $refDate)) {
+                $reviewerId = $revCandidate;
+            }
+        }
+
+        return [
+            'manager_id'  => $managerId,
+            'reviewer_id' => $reviewerId,
         ];
     }
 }

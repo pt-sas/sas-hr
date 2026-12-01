@@ -105,7 +105,64 @@
     };
 
     // =========================================================================
-    // 2. CLOSE CYCLE (Tutup Siklus)
+    // 2. SYNC OPEN CYCLE (Generate Karyawan yang Terlewat)
+    // =========================================================================
+    window.cycSync = function (id) {
+        if (!id || id <= 0) return;
+
+        Swal.fire({
+            title: 'Sinkronisasi Karyawan?',
+            text: 'Sistem akan membuat form penilaian hanya untuk karyawan aktif yang belum memiliki form pada siklus ini. Form yang sudah ada tidak akan diubah.',
+            type: 'info',
+            showCancelButton: true,
+            confirmButtonColor: '#ffad46',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: '<i class="fas fa-sync-alt mr-1"></i> Ya, Sinkronisasi',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (result.value) {
+                Swal.fire({
+                    title: 'Menyinkronkan Form...',
+                    text: 'Memeriksa karyawan yang belum terdistribusi.',
+                    allowOutsideClick: false,
+                    onBeforeOpen: function () {
+                        Swal.showLoading();
+                    }
+                });
+
+                $.ajax({
+                    url: CURRENT_URL + '/sync/' + id,
+                    type: 'POST',
+                    dataType: 'JSON',
+                    data: {
+                        <?= csrf_token() ?>: '<?= csrf_hash() ?>'
+                    },
+                    success: function (res) {
+                        if (res && res[0] && res[0].success) {
+                            Swal.fire({
+                                title: 'Sinkronisasi Selesai',
+                                text: res[0].message || 'Sinkronisasi karyawan berhasil.',
+                                type: 'success'
+                            });
+                            if (typeof reloadTable === 'function') reloadTable();
+                        } else {
+                            var errMsg = (res && res[0] && res[0].message) ? res[0].message : 'Gagal menyinkronkan siklus.';
+                            Swal.fire('Gagal', errMsg, 'error');
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        var msg = (xhr.responseJSON && xhr.responseJSON[0] && xhr.responseJSON[0].message)
+                            ? xhr.responseJSON[0].message
+                            : 'Terjadi kesalahan sistem (' + error + ').';
+                        Swal.fire('Error', msg, 'error');
+                    }
+                });
+            }
+        });
+    };
+
+    // =========================================================================
+    // 3. CLOSE CYCLE (Tutup Siklus)
     // =========================================================================
     window.cycClose = function (id) {
         if (!id || id <= 0) return;
@@ -207,12 +264,16 @@
                 // Alert Banner Status
                 var $alert = $('#blast_alert_status');
                 var $alertText = $('#blast_alert_text');
+                var warningParts = [];
                 if (summary.missing_template > 0 || summary.missing_evaluator > 0 || summary.incomplete > 0) {
+                    warningParts.push('Terdapat <b>' + (summary.missing_template || 0) + '</b> karyawan tanpa template, <b>' + (summary.missing_evaluator || 0) + '</b> tanpa atasan langsung, dan <b>' + (summary.incomplete || 0) + '</b> belum lengkap (akan dilewati saat generate form).');
+                }
+                if (summary.draft_template > 0) {
+                    warningParts.push('Ditemukan <b>' + (summary.draft_template || 0) + '</b> karyawan hanya cocok dengan template berstatus <b>DRAFT</b> &mdash; terbitkan (publish) template tersebut terlebih dahulu agar siklus dapat dibuka.');
+                }
+                if (warningParts.length > 0) {
                     $alert.removeClass('alert-info alert-success').addClass('alert-warning');
-                    $alertText.html('<b>Perhatian:</b> Terdapat <b>' + (summary.missing_template || 0) + '</b> karyawan tanpa template, <b>' + (summary.missing_evaluator || 0) + '</b> tanpa atasan langsung, dan <b>' + (summary.incomplete || 0) + '</b> belum lengkap. Karyawan yang belum siap akan dilewati saat generate form.');
-                } else if (summary.draft_template > 0) {
-                    $alert.removeClass('alert-info alert-success').addClass('alert-warning');
-                    $alertText.html('<b>Simulasi Template DRAFT:</b> Ditemukan <b>' + (summary.draft_template || 0) + '</b> karyawan cocok dengan template berstatus DRAFT. Terbitkan (publish) template tersebut terlebih dahulu agar form dapat dibuat saat siklus dibuka.');
+                    $alertText.html('<b>Perhatian:</b> ' + warningParts.join('<br>'));
                 } else {
                     $alert.removeClass('alert-info alert-warning').addClass('alert-success');
                     $alertText.html('<b>Semua Karyawan Siap:</b> 100% karyawan aktif telah terhubung dengan template yang tepat dan atasan langsung.');

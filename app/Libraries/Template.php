@@ -610,6 +610,7 @@ class Template
             $actions .= '<a class="btn btn-sm" onclick="window.cycProgress(\'' . $id . '\')" title="Monitoring Progres"><i class="fas fa-chart-line text-primary"></i></a>';
             $actions .= '<a class="btn btn-sm" onclick="window.cycPreviewBlast(\'' . $id . '\')" title="Daftar Karyawan"><i class="fas fa-users text-info"></i></a>';
             if ($canUpdate) {
+                $actions .= '<a class="btn btn-sm" onclick="window.cycSync(\'' . $id . '\')" title="Sinkronisasi Karyawan Belum Terbuat"><i class="fas fa-sync-alt text-warning"></i></a>';
                 $actions .= '<a class="btn btn-sm" onclick="window.cycClose(\'' . $id . '\')" title="Tutup Siklus"><i class="fas fa-lock text-danger"></i></a>';
             }
         } else {

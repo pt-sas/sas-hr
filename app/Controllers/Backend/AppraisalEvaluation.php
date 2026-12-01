@@ -573,6 +573,29 @@ class AppraisalEvaluation extends BaseController
     }
 
     /**
+     * Fetch employee identity and frozen organizational snapshot fields for an appraisal.
+     */
+    protected function getSnapshotEmployeeInfo(Appraisal $appraisal): array
+    {
+        return $this->db->table('md_appraisal a')
+            ->select(
+                'e.md_employee_id, e.nik as nik, e.fullname as name, '
+                . 'a.snapshot_branch_id as md_branch_id, b.name as branch_name, '
+                . 'a.snapshot_division_id as md_division_id, d.name as division_name, '
+                . 'a.snapshot_levelling_id as md_levelling_id, l.name as level_name, '
+                . 'a.snapshot_position_id as md_position_id, p.name as position_name'
+            )
+            ->join('md_employee e', 'e.md_employee_id = a.md_employee_id', 'left')
+            ->join('md_branch b', 'b.md_branch_id = a.snapshot_branch_id', 'left')
+            ->join('md_division d', 'd.md_division_id = a.snapshot_division_id', 'left')
+            ->join('md_levelling l', 'l.md_levelling_id = a.snapshot_levelling_id', 'left')
+            ->join('md_position p', 'p.md_position_id = a.snapshot_position_id', 'left')
+            ->where('a.md_appraisal_id', (int) $appraisal->md_appraisal_id)
+            ->get()
+            ->getRowArray() ?: [];
+    }
+
+    /**
      * GET /penilaian/fill/(:num)
      * Screen: Dynamic Form Filling Page
      */
@@ -590,18 +613,8 @@ class AppraisalEvaluation extends BaseController
 
         $empId = $this->getCurrentEmployeeId();
 
-        // 1. Fetch Employee, Hierarchy & Cycle info
-        $employee = $this->db->table('md_employee e')
-            ->select('e.md_employee_id, e.nik as nik, e.fullname as name, eb.md_branch_id, b.name as branch_name, ed.md_division_id, d.name as division_name, e.md_levelling_id, l.name as level_name, e.md_position_id, p.name as position_name')
-            ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-            ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
-            ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
-            ->join('md_position p', 'p.md_position_id = e.md_position_id', 'left')
-            ->where('e.md_employee_id', $appraisal->md_employee_id)
-            ->get()
-            ->getRowArray();
+        // 1. Fetch Employee (frozen org snapshot), Hierarchy & Cycle info
+        $employee = $this->getSnapshotEmployeeInfo($appraisal);
 
         $evaluator = $this->db->table('md_employee')->select('fullname as name')->where('md_employee_id', $appraisal->snapshot_evaluator_id)->get()->getRowArray();
         $reviewer  = $appraisal->snapshot_reviewer_id ? $this->db->table('md_employee')->select('fullname as name')->where('md_employee_id', $appraisal->snapshot_reviewer_id)->get()->getRowArray() : null;
@@ -623,11 +636,8 @@ class AppraisalEvaluation extends BaseController
             }
         }
 
-        // 2. Decode template snapshot JSON
-        $snapshot = is_string($appraisal->template_snapshot)
-            ? json_decode($appraisal->template_snapshot, true)
-            : ($appraisal->template_snapshot ?: []);
-        $snapshot = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        // 2. Resolve immutable template schema via md_appraisal_template_id
+        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
 
         // 3. Load pre-seeded or existing responses
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
@@ -701,17 +711,7 @@ class AppraisalEvaluation extends BaseController
 
         $empId = $this->getCurrentEmployeeId();
 
-        $employee = $this->db->table('md_employee e')
-            ->select('e.md_employee_id, e.nik as nik, e.fullname as name, eb.md_branch_id, b.name as branch_name, ed.md_division_id, d.name as division_name, e.md_levelling_id, l.name as level_name, e.md_position_id, p.name as position_name')
-            ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-            ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
-            ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
-            ->join('md_position p', 'p.md_position_id = e.md_position_id', 'left')
-            ->where('e.md_employee_id', $appraisal->md_employee_id)
-            ->get()
-            ->getRowArray();
+        $employee = $this->getSnapshotEmployeeInfo($appraisal);
 
         $evaluator = $this->db->table('md_employee')->select('fullname as name')->where('md_employee_id', $appraisal->snapshot_evaluator_id)->get()->getRowArray();
         $reviewer  = $appraisal->snapshot_reviewer_id ? $this->db->table('md_employee')->select('fullname as name')->where('md_employee_id', $appraisal->snapshot_reviewer_id)->get()->getRowArray() : null;
@@ -729,10 +729,7 @@ class AppraisalEvaluation extends BaseController
             }
         }
 
-        $snapshot = is_string($appraisal->template_snapshot)
-            ? json_decode($appraisal->template_snapshot, true)
-            : ($appraisal->template_snapshot ?: []);
-        $snapshot = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
                                        ->where('isactive', 'Y')
@@ -822,17 +819,7 @@ class AppraisalEvaluation extends BaseController
             return redirect()->to(base_url('penilaian'))->with('error', 'Form penilaian tidak ditemukan.');
         }
 
-        $employee = $this->db->table('md_employee e')
-            ->select('e.md_employee_id, e.nik as nik, e.fullname as name, b.name as branch_name, d.name as division_name, l.name as level_name, p.name as position_name')
-            ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-            ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
-            ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
-            ->join('md_position p', 'p.md_position_id = e.md_position_id', 'left')
-            ->where('e.md_employee_id', $appraisal->md_employee_id)
-            ->get()
-            ->getRowArray();
+        $employee = $this->getSnapshotEmployeeInfo($appraisal);
 
         $evaluator = $this->db->table('md_employee')->select('fullname as name')->where('md_employee_id', $appraisal->snapshot_evaluator_id)->get()->getRowArray();
         $reviewer  = $appraisal->snapshot_reviewer_id ? $this->db->table('md_employee')->select('fullname as name')->where('md_employee_id', $appraisal->snapshot_reviewer_id)->get()->getRowArray() : null;
@@ -851,10 +838,7 @@ class AppraisalEvaluation extends BaseController
             }
         }
 
-        $snapshot = is_string($appraisal->template_snapshot)
-            ? json_decode($appraisal->template_snapshot, true)
-            : ($appraisal->template_snapshot ?: []);
-        $snapshot = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
                                        ->where('isactive', 'Y')
@@ -1436,18 +1420,8 @@ class AppraisalEvaluation extends BaseController
             }
         }
 
-        // Fetch Employee, Evaluator, and GM Details with Position Names
-        $employee = $this->db->table('md_employee e')
-            ->select('e.md_employee_id, e.nik as nik, e.fullname as name, b.name as branch_name, d.name as division_name, l.name as level_name, p.name as position_name')
-            ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-            ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
-            ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
-            ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
-            ->join('md_position p', 'p.md_position_id = e.md_position_id', 'left')
-            ->where('e.md_employee_id', $appraisal->md_employee_id)
-            ->get()
-            ->getRowArray();
+        // Fetch Employee (frozen org snapshot), Evaluator, and Reviewer Details
+        $employee = $this->getSnapshotEmployeeInfo($appraisal);
 
         $evaluator = $this->db->table('md_employee e')
             ->select('e.fullname as name, p.name as position_name')
@@ -1468,10 +1442,7 @@ class AppraisalEvaluation extends BaseController
 
         $cycle = $this->cycleModel->find($appraisal->md_appraisal_cycle_id);
 
-        $snapshot = is_string($appraisal->template_snapshot)
-            ? json_decode($appraisal->template_snapshot, true)
-            : ($appraisal->template_snapshot ?: []);
-        $snapshot = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', $id)
             ->where('isactive', 'Y')

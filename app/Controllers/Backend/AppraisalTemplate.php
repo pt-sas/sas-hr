@@ -5,6 +5,7 @@ namespace App\Controllers\Backend;
 use App\Controllers\BaseController;
 use App\Entities\AppraisalTemplate as AppraisalTemplateEntity;
 use App\Models\M_AppraisalTemplate;
+use App\Services\AppraisalGeneratorServices;
 use App\Services\AppraisalTemplateServices;
 use App\Models\M_Employee;
 use CodeIgniter\HTTP\RequestInterface;
@@ -237,14 +238,11 @@ class AppraisalTemplate extends BaseController
                     ? (int) $payload['md_appraisal_template_id']
                     : null;
 
-                // 2. Immutability Check (Zero-Usage Immunity)
+                // 2. Immutability Check (Draft-Only & Zero-Usage Immunity)
                 if (!empty($id)) {
                     $existing = $this->model->find($id);
-                    if ($existing && ! $existing->isDraft()) {
-                        $inUse = $this->templateService->isTemplateInUse((int) $id);
-                        if ($inUse) {
-                            return $this->response->setJSON(message('error', false, 'Template ini sudah digunakan oleh data penilaian karyawan aktif sehingga tidak dapat diubah secara langsung. Silakan buat Versi Baru.'));
-                        }
+                    if ($existing && (! $existing->isDraft() || $this->templateService->isTemplateInUse((int) $id))) {
+                        return $this->response->setJSON(message('error', false, 'Template yang sudah dipublish, diarsipkan, atau digunakan oleh data penilaian tidak dapat diubah secara langsung. Silakan buat Versi Baru.'));
                     }
                 }
 
@@ -522,22 +520,31 @@ class AppraisalTemplate extends BaseController
                 $positionIds  = $this->normalizeIdArray($loadedScopes['position_ids'] ?? []);
             }
 
+            $minTenureMonths = 6;
+            $today           = date('Y-m-d');
+            $cutoffDate      = date('Y-m-d', strtotime("-{$minTenureMonths} months"));
+
             $builder = $this->db->table('md_employee e')
-                ->select('e.md_employee_id, e.nik, e.fullname, e.superior_id, '
-                    . 'b.name AS branch_name, d.name AS division_name, '
-                    . 'l.name AS level_name, p.name AS position_name, '
-                    . 'sup.fullname AS evaluator_name, rev.fullname AS reviewer_name')
-                ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
+                ->select(
+                    'e.md_employee_id, e.nik, e.fullname, e.md_levelling_id, e.superior_id, '
+                    . "GROUP_CONCAT(DISTINCT b.name ORDER BY b.name SEPARATOR ', ') AS branch_name, "
+                    . "GROUP_CONCAT(DISTINCT d.name ORDER BY d.name SEPARATOR ', ') AS division_name, "
+                    . 'l.name AS level_name, p.name AS position_name'
+                )
+                ->join('md_employee_branch eb', "eb.md_employee_id = e.md_employee_id AND eb.isactive = 'Y'", 'left')
                 ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-                ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
+                ->join('md_employee_division ed', "ed.md_employee_id = e.md_employee_id AND ed.isactive = 'Y'", 'left')
                 ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
                 ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
                 ->join('md_position p', 'p.md_position_id = e.md_position_id', 'left')
-                ->join('md_employee sup', 'sup.md_employee_id = e.superior_id', 'left')
-                ->join('md_employee rev', 'rev.md_employee_id = sup.superior_id', 'left')
+                ->join('md_status s', 's.md_status_id = e.md_status_id', 'left')
                 ->where('e.isactive', 'Y')
+                ->whereIn('UPPER(s.name)', ['PERMANENT', 'KONTRAK'])
                 ->where('(l.name IS NULL OR UPPER(l.name) != "DIREKSI")')
-                ->where('(e.resigndate IS NULL OR e.resigndate > CURDATE() OR CAST(e.resigndate AS CHAR) = "0000-00-00")');
+                ->where('(e.resigndate IS NULL OR e.resigndate > CURDATE() OR CAST(e.resigndate AS CHAR) = "0000-00-00")')
+                ->where('e.registerdate IS NOT NULL')
+                ->where("CAST(e.registerdate AS CHAR) != '0000-00-00'")
+                ->where('e.registerdate <=', $cutoffDate);
 
             if (!empty($branchIds)) {
                 $builder->whereIn('eb.md_branch_id', $branchIds);
@@ -547,16 +554,41 @@ class AppraisalTemplate extends BaseController
             }
             if (!empty($levellingIds)) {
                 $builder->whereIn('e.md_levelling_id', $levellingIds);
+            } else {
+                // Global template defaults to PERMANENT target_group — exclude OPERATOR levelling to match resolver
+                $opRows = $this->db->table('md_levelling')
+                    ->select('md_levelling_id')
+                    ->where('UPPER(name)', 'OPERATOR')
+                    ->where('isactive', 'Y')
+                    ->get()
+                    ->getResultArray();
+                $opIds = array_values(array_filter(array_map('intval', array_column($opRows, 'md_levelling_id'))));
+                $opIds = ! empty($opIds) ? $opIds : [100006];
+                $opList = implode(',', $opIds);
+                $builder->where("(e.md_levelling_id IS NULL OR e.md_levelling_id NOT IN ({$opList}))");
             }
             if (!empty($positionIds)) {
                 $builder->whereIn('e.md_position_id', $positionIds);
             }
 
-            $list = $builder->orderBy('e.fullname', 'ASC')->get()->getResultArray();
+            $list = $builder
+                ->groupBy('e.md_employee_id, e.nik, e.fullname, e.md_levelling_id, e.superior_id, l.name, p.name')
+                ->orderBy('e.fullname', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            // Reuse shared in-memory hierarchy lookup from AppraisalGeneratorServices
+            [$empMap, $managerLevelId] = AppraisalGeneratorServices::buildHierarchyLookup($this->db);
 
             $data = [];
             $no   = 1;
             foreach ($list as $row) {
+                $hier      = AppraisalGeneratorServices::resolveHierarchyFromMap((int) $row['md_employee_id'], $empMap, $managerLevelId, (int) ($row['superior_id'] ?? 0), $today);
+                $evalId    = (int) ($hier['manager_id'] ?? 0);
+                $revId     = (int) ($hier['reviewer_id'] ?? 0);
+                $evalName  = ($evalId > 0 && isset($empMap[$evalId])) ? (string) ($empMap[$evalId]['fullname'] ?? '') : '';
+                $revName   = ($revId > 0 && isset($empMap[$revId])) ? (string) ($empMap[$revId]['fullname'] ?? '') : '';
+
                 $data[] = [
                     'no'             => $no++,
                     'nik'            => $row['nik'] ?? '-',
@@ -565,8 +597,8 @@ class AppraisalTemplate extends BaseController
                     'division_name'  => $row['division_name'] ?? 'Semua Divisi',
                     'position_name'  => $row['position_name'] ?? '-',
                     'level_name'     => $row['level_name'] ?? '-',
-                    'evaluator_name' => !empty($row['evaluator_name']) ? mb_strtoupper($row['evaluator_name'], 'UTF-8') : '(Belum ditentukan)',
-                    'reviewer_name'  => !empty($row['reviewer_name']) ? mb_strtoupper($row['reviewer_name'], 'UTF-8') : '-',
+                    'evaluator_name' => $evalName !== '' ? mb_strtoupper($evalName, 'UTF-8') : '(Belum ditentukan)',
+                    'reviewer_name'  => $revName !== '' ? mb_strtoupper($revName, 'UTF-8') : '-',
                 ];
             }
 

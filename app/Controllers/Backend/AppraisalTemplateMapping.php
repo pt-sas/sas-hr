@@ -3,7 +3,9 @@
 namespace App\Controllers\Backend;
 
 use App\Controllers\BaseController;
+use App\Exceptions\NotFoundException;
 use App\Models\M_AppraisalTemplate;
+use App\Services\AppraisalTemplateResolverServices;
 use App\Services\AppraisalTemplateServices;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\RequestInterface;
@@ -178,7 +180,7 @@ class AppraisalTemplateMapping extends BaseController
     }
 
     /**
-     * Resolve active template across the 4 scope mapping tables
+     * Resolve active PUBLISHED template across the 4 scope mapping tables
      */
     public function resolve()
     {
@@ -188,69 +190,10 @@ class AppraisalTemplateMapping extends BaseController
         $positionId  = (int) ($this->request->getVar('position_id') ?? $this->request->getVar('md_position_id') ?? 0);
 
         try {
-            $candidates = $this->db->table('md_appraisal_template')
-                ->select('md_appraisal_template_id, template_code, title, version')
-                ->where('isactive', 'Y')
-                ->orderBy('version', 'DESC')
-                ->orderBy('md_appraisal_template_id', 'DESC')
-                ->get()
-                ->getResultArray();
-
-            $candidateIds = array_column($candidates, 'md_appraisal_template_id');
-            $scopesByTpl  = [];
-            if (! empty($candidateIds)) {
-                foreach (AppraisalTemplateServices::SCOPE_TABLES as $cfg) {
-                    $rows = $this->db->table($cfg['table'])
-                        ->select("md_appraisal_template_id, {$cfg['fk']} AS scope_id")
-                        ->whereIn('md_appraisal_template_id', $candidateIds)
-                        ->where('isactive', 'Y')
-                        ->get()->getResultArray();
-                    foreach ($rows as $sr) {
-                        $scopesByTpl[(int) $sr['md_appraisal_template_id']][$cfg['type']][] = (int) $sr['scope_id'];
-                    }
-                }
-            }
-
-            $bestMatch = null;
-            $bestScore = -1;
-
-            foreach ($candidates as $tpl) {
-                $tplId         = (int) $tpl['md_appraisal_template_id'];
-                $tplScopes     = $scopesByTpl[$tplId] ?? [];
-                $tplBranches   = $tplScopes['BRANCH'] ?? [];
-                $tplDivisions  = $tplScopes['DIVISION'] ?? [];
-                $tplLevellings = $tplScopes['LEVELLING'] ?? [];
-                $tplPositions  = $tplScopes['POSITION'] ?? [];
-
-                // If a template specifies targets in a dimension, the requested ID must match
-                if (! empty($tplPositions) && ($positionId <= 0 || ! in_array($positionId, $tplPositions, true))) {
-                    continue;
-                }
-                if (! empty($tplLevellings) && ($levellingId <= 0 || ! in_array($levellingId, $tplLevellings, true))) {
-                    continue;
-                }
-                if (! empty($tplDivisions) && ($divisionId <= 0 || ! in_array($divisionId, $tplDivisions, true))) {
-                    continue;
-                }
-                if (! empty($tplBranches) && ($branchId <= 0 || ! in_array($branchId, $tplBranches, true))) {
-                    continue;
-                }
-
-                // Specificity score: Position (8) > Levelling (4) > Division (2) > Branch (1) > Global (0)
-                $score = (! empty($tplPositions) ? 8 : 0)
-                    + (! empty($tplLevellings) ? 4 : 0)
-                    + (! empty($tplDivisions) ? 2 : 0)
-                    + (! empty($tplBranches) ? 1 : 0);
-
-                if ($score > $bestScore) {
-                    $bestScore = $score;
-                    $bestMatch = $tpl;
-                }
-            }
-
-            if (! $bestMatch) {
-                return $this->response->setJSON(message('error', false, 'Tidak ada template aktif yang cocok dengan kriteria target.'));
-            }
+            $resolver  = new AppraisalTemplateResolverServices();
+            $resolved  = $resolver->resolveTemplateDetails($branchId, $divisionId, $levellingId, $positionId, false);
+            $bestMatch = $resolved['template'];
+            $bestScore = $resolved['score'];
 
             return $this->response->setJSON([
                 'status'  => true,
@@ -268,6 +211,8 @@ class AppraisalTemplateMapping extends BaseController
                     'specificity_score'        => $bestScore,
                 ],
             ]);
+        } catch (NotFoundException $e) {
+            return $this->response->setJSON(message('error', false, 'Tidak ada template aktif yang cocok dengan kriteria target.'));
         } catch (Exception $e) {
             return $this->response->setJSON(message('error', false, $e->getMessage()));
         }

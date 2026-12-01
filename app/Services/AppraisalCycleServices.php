@@ -39,6 +39,10 @@ class AppraisalCycleServices extends BaseServices
             throw new ValidationException('Hanya siklus berstatus DRAFT yang dapat dibuka.');
         }
 
+        if (! empty($cycle->end_date) && date('Y-m-d') > $cycle->end_date) {
+            throw new BusinessException("Tidak dapat membuka siklus: Tanggal akhir periode ({$cycle->end_date}) sudah terlewat.");
+        }
+
         // Ensure there is only one active OPEN cycle at a time
         $activeOpenCycle = $this->cycleModel->where('status', M_AppraisalCycle::STATUS_OPEN)
                                             ->where('isactive', 'Y')
@@ -51,14 +55,59 @@ class AppraisalCycleServices extends BaseServices
             throw new BusinessException("Tidak dapat membuka siklus. Siklus '{$activeTitle}' saat ini sedang AKTIF (OPEN).");
         }
 
-        // 1. Update cycle status to OPEN
-        $cycle->status     = M_AppraisalCycle::STATUS_OPEN;
-        $cycle->updated_by = $userId;
-        $this->cycleModel->save($cycle);
+        // Pre-flight readiness check (mirrors Simulasi Distribusi can_blast gate)
+        $generator   = new AppraisalGeneratorServices();
+        $preview     = $generator->previewBatchForCycle($cycleId);
+        $summary     = $preview['summary'] ?? [];
+        $draftCount  = (int) ($summary['draft_template'] ?? 0);
+        $readyCount  = (int) ($summary['ready'] ?? 0);
+
+        if ($draftCount > 0) {
+            throw new BusinessException("Tidak dapat membuka siklus: Terdapat {$draftCount} karyawan yang hanya cocok dengan template berstatus DRAFT. Terbitkan (publish) template tersebut terlebih dahulu.");
+        }
+        if ($readyCount <= 0) {
+            throw new BusinessException('Tidak dapat membuka siklus: Tidak ada karyawan yang siap dirilis. Pastikan terdapat template PUBLISHED yang cocok dan atasan langsung terdata.');
+        }
+
+        // 1. Atomically lock and transition DRAFT -> OPEN (prevents double-click / concurrent open races)
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            $lockedRows = $db->query(
+                "SELECT md_appraisal_cycle_id, title, status FROM md_appraisal_cycle WHERE (md_appraisal_cycle_id = ? OR status = ?) AND isactive = 'Y' FOR UPDATE",
+                [$cycleId, M_AppraisalCycle::STATUS_OPEN]
+            )->getResultArray();
+
+            $targetRow = null;
+            foreach ($lockedRows as $lr) {
+                $lrId = (int) $lr['md_appraisal_cycle_id'];
+                if ($lrId === $cycleId) {
+                    $targetRow = $lr;
+                } elseif (($lr['status'] ?? '') === M_AppraisalCycle::STATUS_OPEN) {
+                    throw new BusinessException("Tidak dapat membuka siklus. Siklus '{$lr['title']}' saat ini sedang AKTIF (OPEN).");
+                }
+            }
+
+            if (! $targetRow || ($targetRow['status'] ?? '') !== M_AppraisalCycle::STATUS_DRAFT) {
+                throw new ValidationException('Siklus tidak lagi berstatus DRAFT (kemungkinan sudah dibuka secara bersamaan).');
+            }
+
+            $cycle->status     = M_AppraisalCycle::STATUS_OPEN;
+            $cycle->updated_by = $userId;
+            $this->cycleModel->save($cycle);
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                throw new BusinessException('Gagal memperbarui status siklus menjadi OPEN.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $lockEx) {
+            $db->transRollback();
+            throw $lockEx;
+        }
 
         // 2. Trigger batch generation
         try {
-            $generator = new AppraisalGeneratorServices();
             $genResult = $generator->generateBatchForCycle($cycleId, $userId);
 
             if (($genResult['generated'] ?? 0) === 0 && ($genResult['skipped'] ?? 0) === 0) {
@@ -83,6 +132,41 @@ class AppraisalCycleServices extends BaseServices
 
             throw $e;
         }
+    }
+
+    /**
+     * Synchronize / generate appraisal forms for newly eligible or previously skipped employees
+     * in an already-OPEN cycle without touching existing appraisal records.
+     *
+     * @param int $cycleId
+     * @param int $userId
+     * @return array Summary of generated, skipped, failed, and errors
+     */
+    public function syncCycle(int $cycleId, int $userId): array
+    {
+        $cycle = $this->cycleModel->find($cycleId);
+
+        if (! $cycle) {
+            throw new NotFoundException('Siklus penilaian tidak ditemukan.');
+        }
+
+        if (! $cycle->isOpen()) {
+            throw new ValidationException('Sinkronisasi karyawan hanya dapat dilakukan pada siklus berstatus OPEN.');
+        }
+
+        $generator = new AppraisalGeneratorServices();
+        $genResult = $generator->generateBatchForCycle($cycleId, $userId);
+
+        if (($genResult['generated'] ?? 0) > 0) {
+            try {
+                $nudgeService = new AppraisalNudgeServices();
+                $nudgeService->notifyCycleKickoff($cycleId, $userId);
+            } catch (\Throwable $ne) {
+                log_message('error', '[AppraisalCycleServices] Sync nudge error: ' . $ne->getMessage());
+            }
+        }
+
+        return $genResult;
     }
 
     /**

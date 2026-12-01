@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Entities\Appraisal;
 use App\Entities\AppraisalTemplate;
 use App\Exceptions\BusinessException;
 use App\Exceptions\NotFoundException;
@@ -51,11 +52,11 @@ class AppraisalTemplateServices extends BaseServices
         }
 
         // Scoping & Section compatibility validation
-        $rawLevellingIds     = $scoping['levelling_ids'] ?? $scoping['leveling_ids'] ?? $scoping['position_ids'] ?? [];
-        $levellingIds        = array_unique(array_filter(array_map('intval', (array) $rawLevellingIds)));
+        $rawLevellingIds      = $scoping['levelling_ids'] ?? $scoping['leveling_ids'] ?? [];
+        $levellingIds         = array_unique(array_filter(array_map('intval', (array) $rawLevellingIds)));
         $operatorLevellingIds = $this->getOperatorLevellingIds();
-        $hasOperator         = !empty(array_intersect($levellingIds, $operatorLevellingIds));
-        $hasNonOperator      = !empty(array_diff($levellingIds, $operatorLevellingIds));
+        $hasOperator          = !empty(array_intersect($levellingIds, $operatorLevellingIds));
+        $hasNonOperator       = !empty(array_diff($levellingIds, $operatorLevellingIds));
 
         if ($hasOperator && $hasNonOperator) {
             throw new ValidationException('Jenjang Operator tidak dapat digabungkan dengan jenjang jabatan lainnya.');
@@ -83,7 +84,7 @@ class AppraisalTemplateServices extends BaseServices
             if ($weightedItemCount !== 5) {
                 throw new ValidationException('Template Operator wajib memiliki tepat 5 butir Checklist Berbobot (bobot 1 per butir). Saat ini: ' . $weightedItemCount . ' butir.');
             }
-        } elseif ($hasNonOperator) {
+        } else {
             foreach ($sections as $sec) {
                 $secType = $sec['section_type'] ?? '';
                 if (in_array($secType, ['SINGLE_CHECKLIST', 'WEIGHTED_CHECKLIST'], true)) {
@@ -102,7 +103,7 @@ class AppraisalTemplateServices extends BaseServices
                 }
             }
         }
-        if ($hasScore && $totalScoreWeight > 0 && abs($totalScoreWeight - 100.0) > 0.05) {
+        if ($hasScore && abs($totalScoreWeight - 100.0) > 0.05) {
             throw new ValidationException('Total bobot kelompok skala harus tepat 100%. Total saat ini: ' . $totalScoreWeight . '%');
         }
 
@@ -118,13 +119,27 @@ class AppraisalTemplateServices extends BaseServices
             $targetGroup = $hasOperator ? 'OPERATOR' : 'PERMANENT';
             $schemaJson  = self::compactSchema($sections, $targetGroup);
 
+            $existing = null;
             if (!empty($templateId)) {
                 $existing = $this->templateModel->find($templateId);
                 if (!$existing) {
                     throw new NotFoundException('Template tidak ditemukan.');
                 }
-                if (!$existing->isDraft() && $this->isTemplateInUse($templateId)) {
-                    throw new BusinessException('Template ini sudah digunakan oleh data penilaian karyawan aktif sehingga tidak dapat diubah secara langsung. Silakan buat Versi Baru.');
+                if (! $existing->isDraft() || $this->isTemplateInUse($templateId)) {
+                    throw new BusinessException('Template yang sudah dipublish, diarsipkan, atau digunakan oleh data penilaian tidak dapat diubah secara langsung. Silakan buat Versi Baru.');
+                }
+
+                if ($existing->isPublished() && $isactive === 'Y') {
+                    $sameCodeConflict = $db->table('md_appraisal_template')
+                        ->where('template_code', $code)
+                        ->where('md_appraisal_template_id !=', $templateId)
+                        ->where('status', M_AppraisalTemplate::STATUS_PUBLISHED)
+                        ->where('isactive', 'Y')
+                        ->countAllResults();
+
+                    if ($sameCodeConflict > 0) {
+                        throw new BusinessException("Sudah terdapat template PUBLISHED aktif dengan kode [{$code}]. Gunakan kode lain atau arsipkan template tersebut terlebih dahulu.");
+                    }
                 }
 
                 $this->templateModel->update($templateId, [
@@ -138,6 +153,17 @@ class AppraisalTemplateServices extends BaseServices
                     'updated_at'    => date('Y-m-d H:i:s'),
                 ]);
             } else {
+                // Guard against multiple active drafts for the same template_code (matching createNewVersion)
+                $existingDraft = $this->templateModel
+                    ->where('template_code', $code)
+                    ->where('status', M_AppraisalTemplate::STATUS_DRAFT)
+                    ->where('isactive', 'Y')
+                    ->first();
+
+                if ($existingDraft) {
+                    throw new BusinessException("Draft versi {$existingDraft->version} sudah ada untuk template {$existingDraft->template_code}. Selesaikan atau hapus draft tersebut terlebih dahulu.");
+                }
+
                 // Auto-increment version if template_code already exists
                 $existingMax = $this->templateModel
                     ->selectMax('version')
@@ -183,6 +209,14 @@ class AppraisalTemplateServices extends BaseServices
                 }
             }
 
+            // Re-validate scope conflict when editing an unused PUBLISHED template
+            if ($existing && $existing->isPublished() && $isactive === 'Y') {
+                $refreshed = $this->templateModel->find($templateId);
+                if ($refreshed) {
+                    $this->assertNoScopeConflict($refreshed);
+                }
+            }
+
             if ($db->transStatus() === false) {
                 $db->transRollback();
                 throw new DatabaseException('Gagal menyimpan template penilaian.');
@@ -225,11 +259,14 @@ class AppraisalTemplateServices extends BaseServices
             throw new ValidationException('Cannot publish an appraisal template without evaluation items.');
         }
 
+        $this->assertNoScopeConflict($template);
+
         $db = \Config\Database::connect();
         $db->transBegin();
 
         try {
             $template->status       = M_AppraisalTemplate::STATUS_PUBLISHED;
+            $template->isactive     = 'Y';
             $template->published_at = date('Y-m-d H:i:s');
             $template->updated_by   = $userId;
 
@@ -413,12 +450,158 @@ class AppraisalTemplateServices extends BaseServices
             throw new ValidationException('Template sudah berstatus PUBLISHED (aktif).');
         }
 
-        $template->status     = M_AppraisalTemplate::STATUS_PUBLISHED;
-        $template->isactive   = 'Y';
-        $template->updated_by = $userId;
-        $template->updated_at = date('Y-m-d H:i:s');
+        $this->assertNoScopeConflict($template);
 
-        return $this->templateModel->save($template);
+        $db = \Config\Database::connect();
+        $db->transBegin();
+
+        try {
+            $template->status     = M_AppraisalTemplate::STATUS_PUBLISHED;
+            $template->isactive   = 'Y';
+            $template->updated_by = $userId;
+            $template->updated_at = date('Y-m-d H:i:s');
+
+            $this->templateModel->save($template);
+
+            // Auto-archive any other PUBLISHED versions of the same template_code
+            $db->table('md_appraisal_template')
+                ->where('template_code', $template->template_code)
+                ->where('md_appraisal_template_id !=', $templateId)
+                ->where('status', M_AppraisalTemplate::STATUS_PUBLISHED)
+                ->update([
+                    'status'     => M_AppraisalTemplate::STATUS_ARCHIVED,
+                    'updated_by' => $userId,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                return false;
+            }
+
+            $db->transCommit();
+            return true;
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            throw $e;
+        }
+    }
+
+    /**
+     * Guard against publishing/activating a template whose scope overlaps another active
+     * PUBLISHED template (with a different template_code and same target_group) at the exact same specificity score.
+     */
+    private function assertNoScopeConflict(AppraisalTemplate $template): void
+    {
+        $conflict = $this->findScopeConflict($template);
+        if ($conflict !== null) {
+            throw new BusinessException(
+                "Konflik scope dengan template PUBLISHED [{$conflict['template_code']}] {$conflict['title']} (v{$conflict['version']}) yang memiliki tingkat spesifisitas yang sama. Arsipkan template tersebut terlebih dahulu atau sesuaikan target scope."
+            );
+        }
+    }
+
+    /**
+     * Return the first conflicting active PUBLISHED template (different template_code, same target_group,
+     * same specificity score, overlapping across all 4 dimensions), or null if none.
+     */
+    private function findScopeConflict(AppraisalTemplate $template): ?array
+    {
+        $templateId  = (int) $template->md_appraisal_template_id;
+        $targetGroup = strtoupper(trim((string) ($template->target_group ?? '')));
+        if ($targetGroup === '') {
+            $targetGroup = M_AppraisalTemplate::TARGET_GROUP_PERMANENT;
+        }
+
+        $db = \Config\Database::connect();
+
+        $otherPublished = $db->table('md_appraisal_template')
+            ->select('md_appraisal_template_id, template_code, title, version, target_group')
+            ->where('status', M_AppraisalTemplate::STATUS_PUBLISHED)
+            ->where('isactive', 'Y')
+            ->where('template_code !=', (string) $template->template_code)
+            ->where('md_appraisal_template_id !=', $templateId)
+            ->get()
+            ->getResultArray();
+
+        $sameGroupPublished = array_values(array_filter(
+            $otherPublished,
+            static function (array $row) use ($targetGroup): bool {
+                $rowGroup = strtoupper(trim((string) ($row['target_group'] ?? '')));
+                if ($rowGroup === '') {
+                    $rowGroup = M_AppraisalTemplate::TARGET_GROUP_PERMANENT;
+                }
+                return $rowGroup === $targetGroup;
+            }
+        ));
+
+        if (empty($sameGroupPublished)) {
+            return null;
+        }
+
+        $allIds      = array_merge([$templateId], array_map(static fn(array $r): int => (int) $r['md_appraisal_template_id'], $sameGroupPublished));
+        $scopesByTpl = [];
+
+        foreach (self::SCOPE_TABLES as $cfg) {
+            $rows = $db->table($cfg['table'])
+                ->select("md_appraisal_template_id, {$cfg['fk']} AS scope_id")
+                ->whereIn('md_appraisal_template_id', $allIds)
+                ->where('isactive', 'Y')
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                $tId = (int) $row['md_appraisal_template_id'];
+                $scopesByTpl[$tId][$cfg['type']][] = (int) $row['scope_id'];
+            }
+        }
+
+        $targetScopes = $scopesByTpl[$templateId] ?? [];
+        $targetScore  = $this->computeScopeSpecificityScore($targetScopes);
+
+        foreach ($sameGroupPublished as $other) {
+            $otherId     = (int) $other['md_appraisal_template_id'];
+            $otherScopes = $scopesByTpl[$otherId] ?? [];
+            $otherScore  = $this->computeScopeSpecificityScore($otherScopes);
+
+            if ($targetScore !== $otherScore) {
+                continue;
+            }
+
+            if ($this->scopesOverlap($targetScopes, $otherScopes)) {
+                return $other;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Compute specificity score matching AppraisalTemplateResolverServices:
+     * Position (8) > Levelling (4) > Division (2) > Branch (1) > Global (0).
+     */
+    private function computeScopeSpecificityScore(array $scopes): int
+    {
+        return (! empty($scopes['POSITION']) ? 8 : 0)
+            + (! empty($scopes['LEVELLING']) ? 4 : 0)
+            + (! empty($scopes['DIVISION']) ? 2 : 0)
+            + (! empty($scopes['BRANCH']) ? 1 : 0);
+    }
+
+    /**
+     * Return true if two scope maps overlap across all 4 dimensions (empty = wildcard).
+     */
+    private function scopesOverlap(array $a, array $b): bool
+    {
+        foreach (['POSITION', 'LEVELLING', 'DIVISION', 'BRANCH'] as $dim) {
+            $setA = $a[$dim] ?? [];
+            $setB = $b[$dim] ?? [];
+            if (! empty($setA) && ! empty($setB) && empty(array_intersect($setA, $setB))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -465,7 +648,7 @@ class AppraisalTemplateServices extends BaseServices
                 ->orderBy('version', 'DESC')
                 ->first();
 
-            if ($lastArchived) {
+            if ($lastArchived && $this->findScopeConflict($lastArchived) === null) {
                 $lastArchived->status     = M_AppraisalTemplate::STATUS_PUBLISHED;
                 $lastArchived->updated_by = $userId;
                 $this->templateModel->save($lastArchived);
@@ -839,5 +1022,32 @@ class AppraisalTemplateServices extends BaseServices
         }
 
         return $result;
+    }
+
+    /**
+     * Resolve and expand the immutable schema_json from md_appraisal_template
+     * for a given Appraisal record via md_appraisal_template_id.
+     */
+    public static function resolveExpandedSchemaForAppraisal(Appraisal $appraisal): array
+    {
+        static $cache = [];
+
+        $templateId = (int) ($appraisal->md_appraisal_template_id ?? 0);
+        if ($templateId <= 0) {
+            return ['template' => [], 'sections' => [], 'items' => []];
+        }
+
+        if (! isset($cache[$templateId])) {
+            $template = (new M_AppraisalTemplate())->find($templateId);
+            if (! $template) {
+                $cache[$templateId] = ['template' => [], 'sections' => [], 'items' => []];
+            } else {
+                $raw    = $template->schema_json ?? [];
+                $schema = is_string($raw) ? (json_decode($raw, true) ?: []) : (array) $raw;
+                $cache[$templateId] = self::expandSchema(is_array($schema) ? $schema : [], $template);
+            }
+        }
+
+        return $cache[$templateId];
     }
 }

@@ -249,6 +249,9 @@ class AppraisalCycle extends BaseController
 
         $userId = (int) ($this->access->getSessionUser() ?? 1);
 
+        // Protect lifecycle status from direct form/POST tampering (use open()/close() transitions only)
+        unset($post['status']);
+
         $this->entity->fill($post);
 
         // Force "new" semantics for insert path in BaseController::save()
@@ -361,16 +364,50 @@ class AppraisalCycle extends BaseController
             $userId = (int) ($this->access->getSessionUser() ?? 1);
             $result = $this->cycleService->openCycle((int) $id, $userId);
 
+            $failedCount = (int) ($result['failed'] ?? count($result['errors'] ?? []));
             $msg = sprintf(
                 'Siklus penilaian berhasil dibuka. Total diproses: %d karyawan, Berhasil digenerate: %d, Dilewati: %d.',
                 $result['total_processed'] ?? 0,
                 $result['generated'] ?? 0,
                 $result['skipped'] ?? 0
             );
+            if ($failedCount > 0) {
+                $msg .= sprintf(' Gagal/Belum Lengkap: %d.', $failedCount);
+            }
 
             return $this->response->setJSON(message('success', true, $msg, $result));
         } catch (Throwable $e) {
             return $this->response->setJSON(message('error', false, '[AppraisalCycle::open] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()));
+        }
+    }
+
+    /**
+     * Sync missing / newly eligible employees in an already-OPEN cycle
+     */
+    public function sync($id = null)
+    {
+        if ($this->request->getMethod(true) !== 'POST') {
+            return $this->response->setStatusCode(405)->setJSON(message('error', false, '[AppraisalCycle::sync] Metode HTTP tidak diizinkan. Gunakan POST.'));
+        }
+
+        try {
+            $userId      = (int) ($this->access->getSessionUser() ?? 1);
+            $result      = $this->cycleService->syncCycle((int) $id, $userId);
+            $failedCount = (int) ($result['failed'] ?? count($result['errors'] ?? []));
+
+            $msg = sprintf(
+                'Sinkronisasi selesai. Total diproses: %d, Form baru digenerate: %d, Sudah ada: %d.',
+                $result['total_processed'] ?? 0,
+                $result['generated'] ?? 0,
+                $result['skipped'] ?? 0
+            );
+            if ($failedCount > 0) {
+                $msg .= sprintf(' Gagal/Belum Lengkap: %d.', $failedCount);
+            }
+
+            return $this->response->setJSON(message('success', true, $msg, $result));
+        } catch (Throwable $e) {
+            return $this->response->setJSON(message('error', false, '[AppraisalCycle::sync] ' . $e->getMessage()));
         }
     }
 
@@ -400,6 +437,14 @@ class AppraisalCycle extends BaseController
     {
         if ($this->request->isAJAX()) {
             try {
+                $cycle = $this->model->find((int) $id);
+                if (! $cycle) {
+                    return $this->response->setJSON(message('error', false, '[AppraisalCycle::destroy] Siklus penilaian tidak ditemukan.'));
+                }
+                if (method_exists($cycle, 'isDraft') && ! $cycle->isDraft()) {
+                    return $this->response->setJSON(message('error', false, '[AppraisalCycle::destroy] Hanya siklus berstatus DRAFT yang dapat dihapus.'));
+                }
+
                 $hasAppraisals = $this->db->table('md_appraisal')
                     ->where('md_appraisal_cycle_id', (int) $id)
                     ->where('isactive', 'Y')

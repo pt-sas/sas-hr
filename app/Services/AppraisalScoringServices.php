@@ -53,11 +53,8 @@ class AppraisalScoringServices extends BaseServices
             return $appraisal;
         }
 
-        // Decode JSON template snapshot to match item definitions & weights
-        $snapshot = is_string($appraisal->template_snapshot) 
-            ? json_decode($appraisal->template_snapshot, true) 
-            : $appraisal->template_snapshot;
-        $snapshot = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        // Resolve immutable template schema via md_appraisal_template_id
+        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
 
         $itemsById = [];
         if (! empty($snapshot['items'])) {
@@ -254,10 +251,7 @@ class AppraisalScoringServices extends BaseServices
         try {
 
         $appraisal = $this->appraisalModel->find($appraisalId);
-        $snapshot  = ($appraisal && ! empty($appraisal->template_snapshot))
-            ? (is_string($appraisal->template_snapshot) ? json_decode($appraisal->template_snapshot, true) : $appraisal->template_snapshot)
-            : [];
-        $snapshot  = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        $snapshot  = $appraisal ? AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal) : [];
         $itemsDefById = [];
         if (! empty($snapshot['items'])) {
             foreach ($snapshot['items'] as $itemDef) {
