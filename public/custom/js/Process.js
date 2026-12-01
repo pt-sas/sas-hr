@@ -4028,8 +4028,8 @@ function clearErrorForm(form) {
   //* Remove class has-error
   for (let i = 0; i < field.length; i++) {
     if (field[i].name !== "") {
+      let safeName = $.escapeSelector(field[i].name);
       if (!form.find("div.form-group").prop("classList").contains("row")){
-        let safeName = $.escapeSelector(field[i].name);
         form
           .find(
             "input[name=" +
