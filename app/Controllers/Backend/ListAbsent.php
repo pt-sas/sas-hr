@@ -143,25 +143,19 @@ class ListAbsent extends BaseController
                     $dateInterval = getDatesFromRange($date, $today, $holiday, 'Y-m-d H:i:s', 'all', $daysOff);
                     $totalInterval = count($dateInterval);
 
-
                     if (
-                        !isset($allSubmission[$emp->md_employee_id][$date]) &&
                         !isset($allAttendance[$emp->md_employee_id][$date]) &&
-                        $totalInterval > $rule->max
+                        $totalInterval > $rule->max &&
+                        (!isset($allSubmission[$emp->md_employee_id][$date]) || !isset($allNews[$emp->md_employee_id][$date]))
                     ) {
                         $row = [];
                         $ID = $emp->md_employee_id;
                         $number++;
 
-                        $news = isset($allNews[$emp->md_employee_id][$date]) ? ($allNews[$emp->md_employee_id][$date]) : null;
-
                         $fieldChk = new \App\Entities\Table();
                         $fieldChk->setName("ischecked");
                         $fieldChk->setType("checkbox");
                         $fieldChk->setClass("check-alpa");
-
-                        if ($news)
-                            $fieldChk->setIsReadonly(true);
 
                         $fieldChk->setValue($ID);
                         $row[] = $this->field->fieldTable($fieldChk);

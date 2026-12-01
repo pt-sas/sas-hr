@@ -481,15 +481,14 @@ class Memo extends BaseController
     {
         $mEmployee = new M_Employee($this->request);
         $list = $this->model->find($id);
-        $employee = $mEmployee->where($mEmployee->primaryKey, $list->md_employee_id)->first();
 
         // 1. Memo level
         $memoLevel = $list->memolevel ?? 1;
         // HR Creator
-        $createdByName  = '-';$hrCreatorEmpId = null;
+        $createdByName  = '-';
 
         if (!empty($list->created_by)) {
-            $userRow =$this->db->table('sys_user u')
+            $userRow = $this->db->table('sys_user u')
                 ->select('u.name as user_name, u.username, e.md_employee_id, e.fullname')
                 ->join('md_employee e', 'e.md_employee_id = u.md_employee_id', 'left')
                 ->where('u.sys_user_id', $list->created_by)
@@ -497,33 +496,34 @@ class Memo extends BaseController
                 ->getRow();
 
             if ($userRow) {
-                $hrCreatorEmpId =$userRow->md_employee_id;
-                $createdByName  =$userRow->fullname ?? $userRow->user_name ?? $userRow->username ?? '-';
+                $createdByName  = $userRow->fullname ?? $userRow->user_name ?? $userRow->username ?? '-';
             }
         }
         // Disetujui oleh (HR Manager Name)
         $hrManagerName = '-';
-        if ($hrCreatorEmpId) {$hrMgrId = $mEmployee->getEmployeeManagerID($hrCreatorEmpId);
-            if ($hrMgrId > 0) {$hrMgrEmp = (new M_Employee($this->request))->find($hrMgrId);
-                if ($hrMgrEmp) {
-                    $hrManagerName =$hrMgrEmp->fullname;
-                }
-            }
+        $hrMgrEmp = $mEmployee->where(['isactive' => 'Y', 'md_position_id' => 100075, 'md_status_id' => $this->Status_PERMANENT])->first(); // Assuming 100075 is the HR Manager position ID
+
+        if ($hrMgrEmp) {
+            $hrManagerName = $hrMgrEmp->fullname;
         }
+
         // Manager Ybs (Issued Employee's Manager Name)
         $targetManagerName = '-';
-        if (!empty($list->md_employee_id)) {$targetMgrId = $mEmployee->getEmployeeManagerID($list->md_employee_id);
-            if ($targetMgrId > 0) {$targetMgrEmp = (new M_Employee($this->request))->find($targetMgrId);
+        if (!empty($list->md_employee_id)) {
+            $targetMgrId = $mEmployee->getEmployeeManagerID($list->md_employee_id);
+            if ($targetMgrId > 0) {
+                $targetMgrEmp = (new M_Employee($this->request))->find($targetMgrId);
                 if ($targetMgrEmp) {
-                    $targetManagerName =$targetMgrEmp->fullname;
+                    $targetManagerName = $targetMgrEmp->fullname;
                 }
             }
         }
         // Karyawan Ybs (Issued Target Employee Name)
         $targetEmployeeName = '-';
-        if (!empty($list->md_employee_id)) {$targetEmp = (new M_Employee($this->request))->find($list->md_employee_id);
+        if (!empty($list->md_employee_id)) {
+            $targetEmp = (new M_Employee($this->request))->find($list->md_employee_id);
             if ($targetEmp) {
-                $targetEmployeeName =$targetEmp->fullname;
+                $targetEmployeeName = $targetEmp->fullname;
             }
         }
 
@@ -585,7 +585,7 @@ class Memo extends BaseController
         $pdf->Cell(10, 0, 'Ket', 0, 0, 'L');
         $pdf->Cell(4, 0, ':', 0, 0, 'L');
         $pdf->MultiCell(0, 0, trim($list->description ?? ''), 0, 'L', false, 1);
-        
+
         $pdf->Ln(28);
 
         // 6. Signatures (4 Columns @ 47.5mm = 190mm total width)
