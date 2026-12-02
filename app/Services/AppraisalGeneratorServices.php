@@ -82,6 +82,7 @@ class AppraisalGeneratorServices extends BaseServices
         }
 
         $generatedCount = 0;
+        $generatedIds   = [];
         $skippedCount   = 0;
         $errors         = [];
 
@@ -166,7 +167,7 @@ class AppraisalGeneratorServices extends BaseServices
                 $appraisal->created_by            = $userId;
                 $appraisal->updated_by            = $userId;
 
-                $this->appraisalModel->insert($appraisal, true);
+                $insertedId = $this->appraisalModel->insert($appraisal, true);
 
                 if ($db->transStatus() === false) {
                     $db->transRollback();
@@ -175,6 +176,9 @@ class AppraisalGeneratorServices extends BaseServices
 
                 $db->transCommit();
                 $generatedCount++;
+                if ($insertedId) {
+                    $generatedIds[] = (int) $insertedId;
+                }
             } catch (\Throwable $e) {
                 $db->transRollback();
                 $errors[] = "Employee ID {$employeeId}: " . $e->getMessage();
@@ -184,6 +188,7 @@ class AppraisalGeneratorServices extends BaseServices
         return [
             'total_processed' => count($employees),
             'generated'       => $generatedCount,
+            'generated_ids'   => $generatedIds,
             'skipped'         => $skippedCount,
             'failed'          => count($errors),
             'errors'          => $errors,
@@ -205,9 +210,9 @@ class AppraisalGeneratorServices extends BaseServices
         }
 
         $cycleStatus = $cycle ? (is_object($cycle) ? ($cycle->status ?? 'DRAFT') : ($cycle['status'] ?? 'DRAFT')) : 'DRAFT';
-        $isHistoricalCycle = ($cycle && in_array($cycleStatus, [M_AppraisalCycle::STATUS_OPEN, M_AppraisalCycle::STATUS_CLOSED, 'OPEN', 'CLOSED'], true));
+        $isHistoricalCycle = ($cycle && in_array($cycleStatus, [M_AppraisalCycle::STATUS_CLOSED, 'CLOSED'], true));
 
-        // CASE 1: RUNNING (OPEN) OR COMPLETED (CLOSED) CYCLE
+        // CASE 1: COMPLETED (CLOSED) CYCLE
         if ($isHistoricalCycle) {
             $cycleIdVal = is_object($cycle) ? ($cycle->md_appraisal_cycle_id ?? 0) : ($cycle['md_appraisal_cycle_id'] ?? 0);
 
@@ -244,9 +249,9 @@ class AppraisalGeneratorServices extends BaseServices
                     'md_employee_id'   => (int) $app['md_employee_id'],
                     'nik'              => $app['nik'] ?? '-',
                     'name'             => !empty($app['fullname']) ? mb_strtoupper($app['fullname'], 'UTF-8') : '-',
-                    'branch'           => $app['branch_name'] ?? 'Pusat',
-                    'division'         => $app['division_name'] ?? 'Semua Divisi',
-                    'level'            => $app['level_name'] ?? 'Staff',
+                    'branch'           => $app['branch_name'] ?? '-',
+                    'division'         => $app['division_name'] ?? '-',
+                    'level'            => $app['level_name'] ?? '-',
                     'position'         => $app['position_name'] ?? '-',
                     'template_id'      => $tplId,
                     'template_name'    => $tplName,
@@ -262,7 +267,7 @@ class AppraisalGeneratorServices extends BaseServices
 
             $summary = [
                 'total'             => count($rows),
-                'ready'             => count($rows),
+                'ready'             => 0,
                 'missing_template'  => 0,
                 'missing_evaluator' => 0,
                 'incomplete'        => 0,
@@ -352,7 +357,15 @@ class AppraisalGeneratorServices extends BaseServices
         if ($cycle) {
             $cycleIdVal = is_object($cycle) ? ($cycle->md_appraisal_cycle_id ?? 0) : ($cycle['md_appraisal_cycle_id'] ?? 0);
             $existingAppraisals = $db->table('md_appraisal a')
-                ->select('a.md_appraisal_id, a.md_employee_id, a.md_appraisal_template_id, a.snapshot_evaluator_id, a.snapshot_reviewer_id, a.status, a.isactive, t.title as template_title, t.template_code, t.status as template_status')
+                ->select('a.md_appraisal_id, a.md_employee_id, a.md_appraisal_template_id, a.snapshot_evaluator_id, a.snapshot_reviewer_id, a.status, a.isactive, '
+                    . 'e.nik as nik, e.fullname as emp_fullname, '
+                    . 'b.name as branch_name, d.name as division_name, l.name as level_name, p.name as position_name, '
+                    . 't.title as template_title, t.template_code, t.status as template_status')
+                ->join('md_employee e', 'e.md_employee_id = a.md_employee_id', 'left')
+                ->join('md_branch b', 'b.md_branch_id = a.snapshot_branch_id', 'left')
+                ->join('md_division d', 'd.md_division_id = a.snapshot_division_id', 'left')
+                ->join('md_position p', 'p.md_position_id = a.snapshot_position_id', 'left')
+                ->join('md_levelling l', 'l.md_levelling_id = a.snapshot_levelling_id', 'left')
                 ->join('md_appraisal_template t', 't.md_appraisal_template_id = a.md_appraisal_template_id', 'left')
                 ->where('a.md_appraisal_cycle_id', (int) $cycleIdVal)
                 ->get()
@@ -363,6 +376,7 @@ class AppraisalGeneratorServices extends BaseServices
         }
 
         $rows             = [];
+        $seenEmployeeIds  = [];
         $totalCount       = count($employees);
         $readyCount       = 0;
         $missingTplCount  = 0;
@@ -373,6 +387,7 @@ class AppraisalGeneratorServices extends BaseServices
 
         foreach ($employees as $emp) {
             $empId       = (int) $emp['md_employee_id'];
+            $seenEmployeeIds[$empId] = true;
             $branchIds   = !empty($emp['branch_ids']) ? explode(',', $emp['branch_ids']) : [];
             $divisionIds = !empty($emp['division_ids']) ? explode(',', $emp['division_ids']) : [];
             $levellingId = (int) ($emp['md_levelling_id'] ?? 0);
@@ -474,6 +489,51 @@ class AppraisalGeneratorServices extends BaseServices
                 'readiness_status' => $readiness,
                 'status_note'      => $statusNote,
             ];
+        }
+
+        // Preserve already-generated active appraisals whose employee later resigned/deactivated
+        foreach ($existingGenerated as $appEmpId => $existingApp) {
+            if (isset($seenEmployeeIds[$appEmpId]) || ($existingApp['isactive'] ?? 'Y') !== 'Y') {
+                continue;
+            }
+
+            $resolvedTplId     = (int) ($existingApp['md_appraisal_template_id'] ?? 0);
+            $tplCode           = $existingApp['template_code'] ?? 'TPL';
+            $tplTitle          = $existingApp['template_title'] ?? "Template #{$resolvedTplId}";
+            $resolvedTplName   = "[{$tplCode}] {$tplTitle}";
+            $resolvedTplStatus = $existingApp['template_status'] ?? 'PUBLISHED';
+
+            $evaluatorId = (int) ($existingApp['snapshot_evaluator_id'] ?? 0);
+            $evaluatorName = ($evaluatorId > 0 && isset($empNameMap[$evaluatorId]))
+                ? $empNameMap[$evaluatorId]
+                : ($evaluatorId > 0 ? "Karyawan #{$evaluatorId}" : '-');
+
+            $reviewerId = (int) ($existingApp['snapshot_reviewer_id'] ?? 0);
+            $reviewerName = ($reviewerId > 0 && isset($empNameMap[$reviewerId]))
+                ? $empNameMap[$reviewerId]
+                : ($reviewerId > 0 ? "Karyawan #{$reviewerId}" : '-');
+
+            $appStatus = $existingApp['status'] ?? M_Appraisal::STATUS_PENILAIAN;
+            $rows[] = [
+                'md_employee_id'   => $appEmpId,
+                'nik'              => $existingApp['nik'] ?? '-',
+                'name'             => !empty($existingApp['emp_fullname']) ? mb_strtoupper($existingApp['emp_fullname'], 'UTF-8') : '-',
+                'division'         => $existingApp['division_name'] ?? '-',
+                'branch'           => $existingApp['branch_name'] ?? '-',
+                'level'            => $existingApp['level_name'] ?? '-',
+                'position'         => $existingApp['position_name'] ?? '-',
+                'template_id'      => $resolvedTplId,
+                'template_name'    => $resolvedTplName,
+                'template_status'  => $resolvedTplStatus,
+                'evaluator_id'     => $evaluatorId,
+                'evaluator_name'   => !empty($evaluatorName) && $evaluatorName !== '-' ? mb_strtoupper($evaluatorName, 'UTF-8') : $evaluatorName,
+                'reviewer_id'      => $reviewerId,
+                'reviewer_name'    => !empty($reviewerName) && $reviewerName !== '-' ? mb_strtoupper($reviewerName, 'UTF-8') : $reviewerName,
+                'readiness_status' => 'ALREADY_GENERATED',
+                'status_note'      => 'Form telah aktif (' . $appStatus . ')',
+            ];
+            $totalCount++;
+            $generatedCount++;
         }
 
         $isCycleOpen = ($cycle && (is_object($cycle) ? ($cycle->status ?? '') : ($cycle['status'] ?? '')) === M_AppraisalCycle::STATUS_OPEN);

@@ -15,7 +15,7 @@
                         <div class="row no-gutters divide-cols">
                             
                             <!-- Total Karyawan -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 kpi-card-clickable" data-kpi-filter="" title="Tampilkan semua karyawan" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4">
                                 <span class="d-block text-muted font-weight-bold text-uppercase mb-1" style="font-size: 10.5px; letter-spacing: 0.5px;">
                                     Total Target
                                 </span>
@@ -26,7 +26,7 @@
                             </div>
 
                             <!-- Siap Distribusi -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 border-left kpi-card-clickable" data-kpi-filter="READY" title="Filter karyawan siap rilis" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4 border-left">
                                 <div class="d-flex align-items-center mb-1">
                                     <span class="status-dot bg-success mr-1"></span>
                                     <span class="text-muted font-weight-bold text-uppercase" style="font-size: 10.5px; letter-spacing: 0.5px;">
@@ -40,22 +40,23 @@
                             </div>
 
                             <!-- Missing Template -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 border-left kpi-card-clickable" data-kpi-filter="MISSING_TEMPLATE" title="Filter karyawan tanpa template" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4 border-left">
                                 <div class="d-flex align-items-center mb-1">
                                     <span class="status-dot bg-warning mr-1"></span>
                                     <span class="text-muted font-weight-bold text-uppercase" style="font-size: 10.5px; letter-spacing: 0.5px;">
                                         Tanpa Template
                                     </span>
                                 </div>
-                                <div class="d-flex align-items-baseline">
+                                <div class="d-flex align-items-baseline flex-wrap">
                                     <span class="h3 font-weight-bold text-warning mb-0" id="blast_kpi_missing_tpl">0</span>
                                     <small class="text-muted ml-1" style="font-size: 11px;">butuh mapping</small>
-                                    <small class="badge badge-danger ml-2 kpi-sub-filter d-none" id="blast_kpi_incomplete_badge" data-kpi-filter="INCOMPLETE" title="Filter karyawan tanpa template & atasan" style="font-size: 10px; cursor: pointer;"></small>
+                                    <small class="badge badge-danger ml-2 d-none" id="blast_kpi_incomplete_badge" style="font-size: 10px;"></small>
+                                    <small class="badge badge-secondary ml-2 d-none" id="blast_kpi_draft_tpl_badge" style="font-size: 10px;"></small>
                                 </div>
                             </div>
 
                             <!-- Missing Evaluator -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 border-left kpi-card-clickable" data-kpi-filter="MISSING_EVALUATOR" title="Filter karyawan tanpa atasan langsung" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4 border-left">
                                 <div class="d-flex align-items-center mb-1">
                                     <span class="status-dot bg-danger mr-1"></span>
                                     <span class="text-muted font-weight-bold text-uppercase" style="font-size: 10.5px; letter-spacing: 0.5px;">
@@ -70,6 +71,11 @@
 
                         </div>
                     </div>
+                </div>
+
+                <!-- Alert Status Banner -->
+                <div class="alert alert-info mb-3 py-2 px-3 border-0 shadow-none" id="blast_alert_status" role="alert" style="border-radius: 8px; font-size: 13px;">
+                    <span id="blast_alert_text"></span>
                 </div>
 
                 <!-- Filter Section -->

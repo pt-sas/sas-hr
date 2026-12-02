@@ -125,7 +125,7 @@ class AppraisalTemplateServices extends BaseServices
                 if (!$existing) {
                     throw new NotFoundException('Template tidak ditemukan.');
                 }
-                if (! $existing->isDraft() || $this->isTemplateInUse($templateId)) {
+                if ((! $existing->isDraft() && ! $existing->isPublished()) || $this->isTemplateInUse($templateId)) {
                     throw new BusinessException('Template yang sudah dipublish, diarsipkan, atau digunakan oleh data penilaian tidak dapat diubah secara langsung. Silakan buat Versi Baru.');
                 }
 

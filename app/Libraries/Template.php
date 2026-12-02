@@ -665,11 +665,10 @@ class Template
         } else {
             // ARCHIVED or others
             $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'VO\')" id="' . $id . '" data-status="VO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
-            if ($inUse) {
-                if ($canUpdate) {
-                    $actionBtns .= '<a class="btn btn-sm" onclick="window.tplActivate(\'' . $id . '\')" title="Aktifkan Kembali Template (Published)"><i class="fas fa-check-circle text-success"></i></a>';
-                }
-            } elseif ($canDelete) {
+            if ($canUpdate) {
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplActivate(\'' . $id . '\')" title="Aktifkan Kembali Template (Published)"><i class="fas fa-check-circle text-success"></i></a>';
+            }
+            if (!$inUse && $canDelete) {
                 $actionBtns .= '<a class="btn btn-sm" onclick="Destroy(\'' . $id . '\')" title="Hapus Template (Belum Pernah Digunakan)"><i class="fas fa-trash-alt text-danger"></i></a>';
             }
         }

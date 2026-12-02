@@ -1,21 +1,17 @@
 <?php
 
-function message($param, $value, $message)
+function message($param, $value, $message, $data = null)
 {
-    if (strtolower($param) == 'success') {
-        return [
-            [
-                strtolower($param)      => $value,
-                'message'               => $message
-            ]
+    $key = strtolower($param);
+    if ($key == 'success' || $key == 'error') {
+        $payload = [
+            $key      => $value,
+            'message' => $message
         ];
-    } else if (strtolower($param) == 'error') {
-        return [
-            [
-                strtolower($param)      => $value,
-                'message'               => $message
-            ]
-        ];
+        if ($data !== null) {
+            $payload['data'] = $data;
+        }
+        return [$payload];
     } else {
         return [
             [

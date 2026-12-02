@@ -47,6 +47,27 @@
         });
     }
 
+    function showCycleActionResult(title, item, fallbackMsg) {
+        var msg = (item && item.message) ? item.message : fallbackMsg;
+        var errors = (item && item.data && Array.isArray(item.data.errors)) ? item.data.errors : [];
+        if (errors.length > 0) {
+            var listHtml = '<ul class="text-left mt-2 mb-0 pl-3" style="max-height:180px;overflow-y:auto;font-size:12px;">' +
+                errors.map(function (err) { return '<li>' + esc(err) + '</li>'; }).join('') +
+                '</ul>';
+            Swal.fire({
+                title: title,
+                html: '<p class="mb-1">' + esc(msg) + '</p>' + listHtml,
+                type: 'warning'
+            });
+            return;
+        }
+        Swal.fire({
+            title: title,
+            text: msg,
+            type: 'success'
+        });
+    }
+
     // =========================================================================
     // 1. OPEN CYCLE (Buka Siklus & Batch Generate)
     // =========================================================================
@@ -82,11 +103,7 @@
                     },
                     success: function (res) {
                         if (res && res[0] && res[0].success) {
-                            Swal.fire({
-                                title: 'Siklus Berhasil Dibuka!',
-                                text: res[0].message || 'Form penilaian berhasil didistribusikan.',
-                                type: 'success'
-                            });
+                            showCycleActionResult('Siklus Berhasil Dibuka!', res[0], 'Form penilaian berhasil didistribusikan.');
                             if (typeof reloadTable === 'function') reloadTable();
                         } else {
                             var errMsg = (res && res[0] && res[0].message) ? res[0].message : 'Gagal membuka siklus.';
@@ -139,11 +156,7 @@
                     },
                     success: function (res) {
                         if (res && res[0] && res[0].success) {
-                            Swal.fire({
-                                title: 'Sinkronisasi Selesai',
-                                text: res[0].message || 'Sinkronisasi karyawan berhasil.',
-                                type: 'success'
-                            });
+                            showCycleActionResult('Sinkronisasi Selesai', res[0], 'Sinkronisasi karyawan berhasil.');
                             if (typeof reloadTable === 'function') reloadTable();
                         } else {
                             var errMsg = (res && res[0] && res[0].message) ? res[0].message : 'Gagal menyinkronkan siklus.';
@@ -261,6 +274,13 @@
                     $incompleteBadge.addClass('d-none');
                 }
 
+                var $draftTplBadge = $('#blast_kpi_draft_tpl_badge');
+                if ((summary.draft_template || 0) > 0) {
+                    $draftTplBadge.text('+' + summary.draft_template + ' template draft').removeClass('d-none');
+                } else {
+                    $draftTplBadge.addClass('d-none');
+                }
+
                 // Alert Banner Status
                 var $alert = $('#blast_alert_status');
                 var $alertText = $('#blast_alert_text');
@@ -271,9 +291,18 @@
                 if (summary.draft_template > 0) {
                     warningParts.push('Ditemukan <b>' + (summary.draft_template || 0) + '</b> karyawan hanya cocok dengan template berstatus <b>DRAFT</b> &mdash; terbitkan (publish) template tersebut terlebih dahulu agar siklus dapat dibuka.');
                 }
-                if (warningParts.length > 0) {
+                if (cycle && cycle.status === 'CLOSED') {
+                    $alert.removeClass('alert-warning alert-success').addClass('alert-info');
+                    $alertText.html('<b>Siklus Ditutup:</b> Menampilkan <b>' + (summary.already_generated || 0) + '</b> form penilaian yang tercatat pada siklus ini.');
+                } else if (warningParts.length > 0) {
+                    if (cycle && cycle.status === 'OPEN' && (summary.ready || 0) > 0) {
+                        warningParts.unshift('Terdapat <b>' + summary.ready + '</b> karyawan baru yang siap di-sync ke siklus ini.');
+                    }
                     $alert.removeClass('alert-info alert-success').addClass('alert-warning');
                     $alertText.html('<b>Perhatian:</b> ' + warningParts.join('<br>'));
+                } else if (cycle && cycle.status === 'OPEN' && (summary.ready || 0) > 0) {
+                    $alert.removeClass('alert-warning alert-success').addClass('alert-info');
+                    $alertText.html('<b>Siap Disinkronkan:</b> Terdapat <b>' + summary.ready + '</b> karyawan baru siap digenerate melalui tombol <b>Sync</b> dan <b>' + (summary.already_generated || 0) + '</b> form sudah aktif.');
                 } else {
                     $alert.removeClass('alert-info alert-warning').addClass('alert-success');
                     $alertText.html('<b>Semua Karyawan Siap:</b> 100% karyawan aktif telah terhubung dengan template yang tepat dan atasan langsung.');
@@ -290,9 +319,8 @@
                     $btnOpen.hide();
                 }
 
-                // Open Modal & Initialize/Populate Datatable
+                // Prepare Modal & Populate Filter Options before showing
                 var $modal = $('#modal_preview_blast');
-                $modal.appendTo('body').modal('show');
 
                 if ($('#filter_preview_blast').length) {
                     $('#filter_preview_blast')[0].reset();
@@ -419,24 +447,6 @@
                     }
                 });
 
-                // Clicking KPI ribbon cards or sub-badges acts as instant quick-filter
-                $('.kpi-sub-filter').off('click').on('click', function (e) {
-                    e.stopPropagation();
-                    var status = $(this).attr('data-kpi-filter') || '';
-                    $('#blast_filter_readiness').val(status).trigger('change');
-                    if (dtBlast) {
-                        dtBlast.draw();
-                    }
-                });
-
-                $('.kpi-card-clickable').off('click').on('click', function () {
-                    var status = $(this).attr('data-kpi-filter') || '';
-                    $('#blast_filter_readiness').val(status).trigger('change');
-                    if (dtBlast) {
-                        dtBlast.draw();
-                    }
-                });
-
                 $modal.off('shown.bs.modal').on('shown.bs.modal', function () {
                     var $table = $('#tb_preview_blast');
 
@@ -545,13 +555,24 @@
                                     } else if (d === 'MISSING_TEMPLATE') {
                                         return '<span class="badge badge-warning px-2 py-1 font-weight-bold text-dark"' + note + '>Tanpa Template</span>';
                                     } else if (d === 'INCOMPLETE') {
-                                        return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '></i>Belum Lengkap</span>';
+                                        return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '>Belum Lengkap</span>';
                                     } else {
                                         return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '>Tanpa Atasan</span>';
                                     }
                                 }
                             }
                         ],
+                        drawCallback: function () {
+                            var api = this.api();
+                            var start = api.page.info().start;
+                            api.column(0, { page: 'current' }).nodes().each(function (cell, i) {
+                                cell.innerHTML = start + i + 1;
+                            });
+                            var $tip = $('#tb_preview_blast [data-toggle="tooltip"]');
+                            if ($tip.length && $.fn.tooltip) {
+                                $tip.tooltip({ container: 'body' });
+                            }
+                        },
                         language: {
                             search: "_INPUT_",
                             searchPlaceholder: "Cari Karyawan / Template...",
@@ -565,6 +586,8 @@
                         }
                     });
                 });
+
+                $modal.appendTo('body').modal('show');
             },
             error: function (xhr, status, error) {
                 Swal.close();
@@ -647,7 +670,6 @@
 
                 // Open Modal & Populate Division Breakdown Datatable
                 var $modal = $('#modal_cycle_progress');
-                $modal.appendTo('body').modal('show');
 
                 $modal.off('shown.bs.modal').on('shown.bs.modal', function () {
                     var $table = $('#tb_progress_divisions');
@@ -706,6 +728,13 @@
                                 }
                             }
                         ],
+                        drawCallback: function () {
+                            var api = this.api();
+                            var start = api.page.info().start;
+                            api.column(0, { page: 'current' }).nodes().each(function (cell, i) {
+                                cell.innerHTML = start + i + 1;
+                            });
+                        },
                         language: {
                             zeroRecords: "Belum ada evaluasi yang didistribusikan pada siklus ini",
                             info: "Menampilkan _START_ - _END_ dari _TOTAL_ divisi",
@@ -713,6 +742,8 @@
                         }
                     });
                 });
+
+                $modal.appendTo('body').modal('show');
             },
             error: function (xhr, status, error) {
                 Swal.close();

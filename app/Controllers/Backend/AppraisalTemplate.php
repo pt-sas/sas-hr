@@ -238,10 +238,10 @@ class AppraisalTemplate extends BaseController
                     ? (int) $payload['md_appraisal_template_id']
                     : null;
 
-                // 2. Immutability Check (Draft-Only & Zero-Usage Immunity)
+                // 2. Immutability Check (Draft / Unused-Published & Zero-Usage Immunity)
                 if (!empty($id)) {
                     $existing = $this->model->find($id);
-                    if ($existing && (! $existing->isDraft() || $this->templateService->isTemplateInUse((int) $id))) {
+                    if ($existing && ((! $existing->isDraft() && ! $existing->isPublished()) || $this->templateService->isTemplateInUse((int) $id))) {
                         return $this->response->setJSON(message('error', false, 'Template yang sudah dipublish, diarsipkan, atau digunakan oleh data penilaian tidak dapat diubah secara langsung. Silakan buat Versi Baru.'));
                     }
                 }

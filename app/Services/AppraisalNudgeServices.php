@@ -260,6 +260,72 @@ class AppraisalNudgeServices extends BaseServices
     }
 
     /**
+     * Notify only evaluators who received newly generated forms during a cycle sync.
+     *
+     * @param int   $cycleId
+     * @param int[] $newAppraisalIds
+     * @param int   $actorUserId
+     * @return int Number of notifications enqueued
+     */
+    public function notifyCycleSync(int $cycleId, array $newAppraisalIds, int $actorUserId = 100000): int
+    {
+        try {
+            $appraisalIds = array_values(array_unique(array_filter(
+                array_map('intval', $newAppraisalIds),
+                static fn (int $id): bool => $id > 0
+            )));
+
+            if (empty($appraisalIds)) {
+                return 0;
+            }
+
+            $cycle = $this->db->table('md_appraisal_cycle')
+                ->where('md_appraisal_cycle_id', $cycleId)
+                ->get()
+                ->getRowArray();
+
+            if (! $cycle) {
+                return 0;
+            }
+
+            $evaluators = $this->db->table('md_appraisal')
+                ->select('snapshot_evaluator_id, COUNT(*) as form_count')
+                ->where('md_appraisal_cycle_id', $cycleId)
+                ->where('isactive', 'Y')
+                ->where('snapshot_evaluator_id >', 0)
+                ->whereIn('md_appraisal_id', $appraisalIds)
+                ->groupBy('snapshot_evaluator_id')
+                ->get()
+                ->getResultArray();
+
+            $dlStr     = ! empty($cycle['deadline_filling']) ? date('d-M-Y', strtotime($cycle['deadline_filling'])) : '-';
+            $title     = "Penugasan Penilaian Baru: {$cycle['title']}";
+            $sentCount = 0;
+
+            foreach ($evaluators as $ev) {
+                $evaluatorId = (int) $ev['snapshot_evaluator_id'];
+                $count       = (int) $ev['form_count'];
+
+                $html = "<p>Halo,</p>"
+                    . "<p>Terdapat penugasan penilaian baru pada siklus kinerja <b>{$cycle['title']}</b>.</p>"
+                    . "<p>Anda ditugaskan untuk melakukan penilaian terhadap <b>{$count} anggota tim baru</b>.</p>"
+                    . "<p><b>Batas Waktu Pengisian:</b> {$dlStr}</p>"
+                    . "<p>Mohon segera melengkapi penilaian melalui menu Task List Penilaian pada sistem SAS-HR.</p>"
+                    . "<p><small>Pesan otomatis sistem SAS-HR.</small></p>";
+
+                if ($this->enqueueBroadcast($evaluatorId, $title, $html, $actorUserId)) {
+                    $sentCount++;
+                }
+            }
+
+            return $sentCount;
+        } catch (Throwable $e) {
+            log_message('error', '[AppraisalNudgeServices::notifyCycleSync] ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
      * Manual Nudge for a specific appraisal initiated by HR from the dashboard.
      *
      * @param int $appraisalId
