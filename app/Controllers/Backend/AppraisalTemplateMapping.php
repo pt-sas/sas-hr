@@ -133,48 +133,21 @@ class AppraisalTemplateMapping extends BaseController
 
         $scoping = is_array($post['scoping'] ?? null) ? $post['scoping'] : $post;
 
-        $branchIds    = $this->normalizeIdList($scoping['branch_ids'] ?? $scoping['md_branch_id'] ?? []);
-        $divisionIds  = $this->normalizeIdList($scoping['division_ids'] ?? $scoping['md_division_id'] ?? []);
-        $levellingIds = $this->normalizeIdList($scoping['levelling_ids'] ?? $scoping['md_levelling_id'] ?? $scoping['leveling_ids'] ?? []);
-        $positionIds  = $this->normalizeIdList($scoping['position_ids'] ?? $scoping['md_position_id'] ?? []);
+        $idsByKey = [
+            'branch_ids'    => $this->normalizeIdList($scoping['branch_ids'] ?? $scoping['md_branch_id'] ?? []),
+            'division_ids'  => $this->normalizeIdList($scoping['division_ids'] ?? $scoping['md_division_id'] ?? []),
+            'levelling_ids' => $this->normalizeIdList($scoping['levelling_ids'] ?? $scoping['md_levelling_id'] ?? $scoping['leveling_ids'] ?? []),
+            'position_ids'  => $this->normalizeIdList($scoping['position_ids'] ?? $scoping['md_position_id'] ?? []),
+        ];
 
         $userId = (int) ($this->access->getSessionUser() ?? 0);
-        $now    = date('Y-m-d H:i:s');
-
-        $this->db->transBegin();
 
         try {
-            $idsByKey = [
-                'branch_ids'    => $branchIds,
-                'division_ids'  => $divisionIds,
-                'levelling_ids' => $levellingIds,
-                'position_ids'  => $positionIds,
-            ];
+            $templateService = new AppraisalTemplateServices();
+            $templateService->syncTemplateScoping($templateId, $idsByKey, $userId);
 
-            foreach (AppraisalTemplateServices::SCOPE_TABLES as $key => $cfg) {
-                $this->db->table($cfg['table'])->where('md_appraisal_template_id', $templateId)->delete();
-                foreach ($idsByKey[$key] ?? [] as $scopeId) {
-                    $this->db->table($cfg['table'])->insert([
-                        'md_appraisal_template_id' => $templateId,
-                        $cfg['fk']                 => $scopeId,
-                        'isactive'                 => 'Y',
-                        'created_by'               => $userId,
-                        'updated_by'               => $userId,
-                        'created_at'               => $now,
-                        'updated_at'               => $now,
-                    ]);
-                }
-            }
-
-            if ($this->db->transStatus() === false) {
-                $this->db->transRollback();
-                return $this->response->setJSON(message('error', false, 'Gagal menyimpan target scoping template.'));
-            }
-
-            $this->db->transCommit();
             return $this->response->setJSON(message('success', true, notification('updated')));
         } catch (Exception $e) {
-            $this->db->transRollback();
             return $this->response->setJSON(message('error', false, $e->getMessage()));
         }
     }
@@ -228,22 +201,14 @@ class AppraisalTemplateMapping extends BaseController
             return $this->response->setJSON(message('error', false, 'ID template tidak valid.'));
         }
 
-        $this->db->transBegin();
+        $userId = (int) ($this->access->getSessionUser() ?? 0);
 
         try {
-            foreach (AppraisalTemplateServices::SCOPE_TABLES as $cfg) {
-                $this->db->table($cfg['table'])->where('md_appraisal_template_id', $templateId)->delete();
-            }
+            $templateService = new AppraisalTemplateServices();
+            $templateService->syncTemplateScoping($templateId, [], $userId);
 
-            if ($this->db->transStatus() === false) {
-                $this->db->transRollback();
-                return $this->response->setJSON(message('error', false, 'Gagal menghapus target scoping template.'));
-            }
-
-            $this->db->transCommit();
             return $this->response->setJSON(message('success', true, notification('deleted')));
         } catch (Exception $e) {
-            $this->db->transRollback();
             return $this->response->setJSON(message('error', false, $e->getMessage()));
         }
     }

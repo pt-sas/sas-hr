@@ -274,39 +274,91 @@
                     $incompleteBadge.addClass('d-none');
                 }
 
-                var $draftTplBadge = $('#blast_kpi_draft_tpl_badge');
-                if ((summary.draft_template || 0) > 0) {
-                    $draftTplBadge.text('+' + summary.draft_template + ' template draft').removeClass('d-none');
-                } else {
-                    $draftTplBadge.addClass('d-none');
-                }
+                // Persistent Notice Banner
+                var $notice = $('#blast_alert_status');
+                var $noticeIcon = $('#blast_alert_icon');
+                var $noticeBody = $('#blast_alert_text');
+                var noticeItems = [];
+                var hasConflict = (summary.template_conflict || 0) > 0;
 
-                // Alert Banner Status
-                var $alert = $('#blast_alert_status');
-                var $alertText = $('#blast_alert_text');
-                var warningParts = [];
+                if (hasConflict) {
+                    noticeItems.push(
+                        '<li class="blast-notice__item">' +
+                            '<span class="blast-notice__dot blast-notice__dot--danger"></span>' +
+                            '<span>Ditemukan <b>' + summary.template_conflict + '</b> karyawan mengalami <b>Konflik Template</b> (skor spesifisitas seri) &mdash; selesaikan konflik scope template terlebih dahulu agar siklus dapat dibuka.</span>' +
+                        '</li>'
+                    );
+                }
                 if (summary.missing_template > 0 || summary.missing_evaluator > 0 || summary.incomplete > 0) {
-                    warningParts.push('Terdapat <b>' + (summary.missing_template || 0) + '</b> karyawan tanpa template, <b>' + (summary.missing_evaluator || 0) + '</b> tanpa atasan langsung, dan <b>' + (summary.incomplete || 0) + '</b> belum lengkap (akan dilewati saat generate form).');
+                    noticeItems.push(
+                        '<li class="blast-notice__item">' +
+                            '<span class="blast-notice__dot blast-notice__dot--warning"></span>' +
+                            '<span>Terdapat <b>' + (summary.missing_template || 0) + '</b> karyawan tanpa template, <b>' + (summary.missing_evaluator || 0) + '</b> tanpa atasan langsung, dan <b>' + (summary.incomplete || 0) + '</b> belum lengkap (akan dilewati saat generate form).</span>' +
+                        '</li>'
+                    );
                 }
                 if (summary.draft_template > 0) {
-                    warningParts.push('Ditemukan <b>' + (summary.draft_template || 0) + '</b> karyawan hanya cocok dengan template berstatus <b>DRAFT</b> &mdash; terbitkan (publish) template tersebut terlebih dahulu agar siklus dapat dibuka.');
+                    noticeItems.push(
+                        '<li class="blast-notice__item">' +
+                            '<span class="blast-notice__dot blast-notice__dot--warning"></span>' +
+                            '<span>Ditemukan <b>' + (summary.draft_template || 0) + '</b> karyawan hanya cocok dengan template berstatus <b>DRAFT</b> (akan dilewati saat generate kecuali template tersebut dipublish).</span>' +
+                        '</li>'
+                    );
                 }
+
+                function setNoticeState(variant, iconClass, titleHtml, bodyHtml) {
+                    $notice.removeClass('blast-notice--danger blast-notice--warning blast-notice--info blast-notice--success')
+                        .addClass('blast-notice--' + variant);
+                    $noticeIcon.html('<i class="fas ' + iconClass + '"></i>');
+                    $noticeBody.html('<div class="blast-notice__title">' + titleHtml + '</div>' + bodyHtml);
+                }
+
                 if (cycle && cycle.status === 'CLOSED') {
-                    $alert.removeClass('alert-warning alert-success').addClass('alert-info');
-                    $alertText.html('<b>Siklus Ditutup:</b> Menampilkan <b>' + (summary.already_generated || 0) + '</b> form penilaian yang tercatat pada siklus ini.');
-                } else if (warningParts.length > 0) {
+                    setNoticeState(
+                        'info',
+                        'fa-archive',
+                        'Siklus Ditutup',
+                        '<div>Menampilkan <b>' + (summary.already_generated || 0) + '</b> form penilaian yang tercatat pada siklus ini.</div>'
+                    );
+                } else if (noticeItems.length > 0) {
                     if (cycle && cycle.status === 'OPEN' && (summary.ready || 0) > 0) {
-                        warningParts.unshift('Terdapat <b>' + summary.ready + '</b> karyawan baru yang siap di-sync ke siklus ini.');
+                        noticeItems.unshift(
+                            '<li class="blast-notice__item">' +
+                                '<span class="blast-notice__dot blast-notice__dot--info"></span>' +
+                                '<span>Terdapat <b>' + summary.ready + '</b> karyawan baru yang siap di-sync ke siklus ini.</span>' +
+                            '</li>'
+                        );
                     }
-                    $alert.removeClass('alert-info alert-success').addClass('alert-warning');
-                    $alertText.html('<b>Perhatian:</b> ' + warningParts.join('<br>'));
+                    var titleText = hasConflict
+                        ? '<span>Konflik Template Ditemukan</span><button type="button" class="blast-notice__action" id="btn_filter_template_conflict"><i class="fas fa-filter"></i> Filter Konflik (' + summary.template_conflict + ')</button>'
+                        : '<span>Perhatian</span>';
+                    setNoticeState(
+                        hasConflict ? 'danger' : 'warning',
+                        hasConflict ? 'fa-exclamation-circle' : 'fa-exclamation-triangle',
+                        titleText,
+                        '<ul class="blast-notice__list">' + noticeItems.join('') + '</ul>'
+                    );
                 } else if (cycle && cycle.status === 'OPEN' && (summary.ready || 0) > 0) {
-                    $alert.removeClass('alert-warning alert-success').addClass('alert-info');
-                    $alertText.html('<b>Siap Disinkronkan:</b> Terdapat <b>' + summary.ready + '</b> karyawan baru siap digenerate melalui tombol <b>Sync</b> dan <b>' + (summary.already_generated || 0) + '</b> form sudah aktif.');
+                    setNoticeState(
+                        'info',
+                        'fa-sync-alt',
+                        'Siap Disinkronkan',
+                        '<div>Terdapat <b>' + summary.ready + '</b> karyawan baru siap digenerate melalui tombol <b>Sync</b> dan <b>' + (summary.already_generated || 0) + '</b> form sudah aktif.</div>'
+                    );
                 } else {
-                    $alert.removeClass('alert-info alert-warning').addClass('alert-success');
-                    $alertText.html('<b>Semua Karyawan Siap:</b> 100% karyawan aktif telah terhubung dengan template yang tepat dan atasan langsung.');
+                    setNoticeState(
+                        'success',
+                        'fa-check-circle',
+                        'Semua Karyawan Siap',
+                        '<div>100% karyawan aktif telah terhubung dengan template yang tepat dan atasan langsung.</div>'
+                    );
                 }
+
+                // Quick-filter button inside conflict banner
+                $noticeBody.off('click', '#btn_filter_template_conflict').on('click', '#btn_filter_template_conflict', function () {
+                    $('#blast_filter_readiness').val('TEMPLATE_CONFLICT').trigger('change');
+                    $('.btn_filter_blast').trigger('click');
+                });
 
                 // Action Button "Buka Siklus Sekarang"
                 var $btnOpen = $('#btn_blast_open_cycle');
@@ -548,6 +600,8 @@
                                     var note = r.status_note ? ' data-toggle="tooltip" data-placement="left" title="' + esc(r.status_note) + '"' : '';
                                     if (d === 'READY') {
                                         return '<span class="badge badge-success px-2 py-1 font-weight-bold"' + note + '>Siap Rilis</span>';
+                                    } else if (d === 'TEMPLATE_CONFLICT') {
+                                        return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '>Konflik Template</span>';
                                     } else if (d === 'TEMPLATE_DRAFT') {
                                         return '<span class="badge badge-secondary px-2 py-1 font-weight-bold"' + note + '>Template Draft</span>';
                                     } else if (d === 'ALREADY_GENERATED') {

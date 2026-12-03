@@ -272,6 +272,8 @@ class AppraisalGeneratorServices extends BaseServices
                 'missing_evaluator' => 0,
                 'incomplete'        => 0,
                 'draft_template'    => 0,
+                'template_conflict' => 0,
+                'conflict_samples'  => [],
                 'already_generated' => count($rows),
                 'can_blast'         => false,
             ];
@@ -383,6 +385,8 @@ class AppraisalGeneratorServices extends BaseServices
         $missingEvalCount = 0;
         $incompleteCount  = 0;
         $draftTplCount    = 0;
+        $conflictTplCount = 0;
+        $conflictSamples  = [];
         $generatedCount   = 0;
 
         foreach ($employees as $emp) {
@@ -426,10 +430,16 @@ class AppraisalGeneratorServices extends BaseServices
                 $resolvedTplId     = 0;
                 $resolvedTplName   = '-';
                 $resolvedTplStatus = 'NONE';
+                $conflictMessage   = null;
                 try {
                     $resolvedTplId     = $this->resolverService->resolveTemplateId($branchIds, $divisionIds, $levellingId, $positionId, true);
                     $resolvedTplName   = $templateCache[$resolvedTplId] ?? "Template #{$resolvedTplId}";
                     $resolvedTplStatus = $templateStatusCache[$resolvedTplId] ?? 'PUBLISHED';
+                } catch (BusinessException $be) {
+                    $resolvedTplId     = 0;
+                    $resolvedTplName   = 'Konflik Template';
+                    $resolvedTplStatus = 'CONFLICT';
+                    $conflictMessage   = $be->getMessage();
                 } catch (\Throwable $te) {
                     $resolvedTplId     = 0;
                     $resolvedTplName   = 'Belum ditugaskan';
@@ -450,7 +460,15 @@ class AppraisalGeneratorServices extends BaseServices
                 $readiness  = 'READY';
                 $statusNote = 'Siap didistribusikan';
 
-                if ($resolvedTplId <= 0 && $evaluatorId <= 0) {
+                if ($conflictMessage !== null) {
+                    $readiness  = 'TEMPLATE_CONFLICT';
+                    $statusNote = $conflictMessage;
+                    $conflictTplCount++;
+                    if (count($conflictSamples) < 3) {
+                        $empLabel = !empty($emp['fullname']) ? mb_strtoupper($emp['fullname'], 'UTF-8') : "Karyawan #{$empId}";
+                        $conflictSamples[] = "{$empLabel}: {$conflictMessage}";
+                    }
+                } elseif ($resolvedTplId <= 0 && $evaluatorId <= 0) {
                     $readiness  = 'INCOMPLETE';
                     $statusNote = 'Template belum terhubung dan atasan langsung belum terdata';
                     $incompleteCount++;
@@ -464,7 +482,7 @@ class AppraisalGeneratorServices extends BaseServices
                     $missingEvalCount++;
                 } elseif ($resolvedTplStatus === 'DRAFT') {
                     $readiness  = 'TEMPLATE_DRAFT';
-                    $statusNote = 'Template masih DRAFT (perlu dipublish sebelum rilis)';
+                    $statusNote = 'Template masih DRAFT (akan dilewati saat rilis kecuali dipublish)';
                     $draftTplCount++;
                 } else {
                     $readyCount++;
@@ -544,8 +562,10 @@ class AppraisalGeneratorServices extends BaseServices
             'missing_evaluator' => $missingEvalCount,
             'incomplete'        => $incompleteCount,
             'draft_template'    => $draftTplCount,
+            'template_conflict' => $conflictTplCount,
+            'conflict_samples'  => $conflictSamples,
             'already_generated' => $generatedCount,
-            'can_blast'         => (!$isCycleOpen && $readyCount > 0 && $draftTplCount === 0),
+            'can_blast'         => (!$isCycleOpen && $readyCount > 0 && $conflictTplCount === 0),
         ];
 
         return [

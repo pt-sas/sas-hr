@@ -782,14 +782,19 @@
         }
 
         function cardBodyHtml(type, data, isChecklist) {
+            var itemId    = data.id != null ? data.id : (data.md_appraisal_template_item_id || '');
+            var compName  = data.kompetensi != null ? data.kompetensi : (data.competency || '');
+            var descText  = data.desc != null ? data.desc : (data.definition || '');
+            var weightVal = data.bobot != null ? data.bobot : (data.weight || '');
             return '<div class="tpl-card-body">' +
-                '<input type="hidden" name="md_appraisal_template_item_id[]" class="line" value="' + esc(data.md_appraisal_template_item_id) + '">' +
+                '<input type="hidden" name="md_appraisal_template_item_id[]" class="line" value="' + esc(itemId) + '">' +
                 '<input type="hidden" name="input_type[]" class="line" value="' + esc(type) + '">' +
+                '<input type="hidden" name="weight[]" class="line" value="' + esc(weightVal) + '">' +
                 '<div class="row">' +
                     '<div class="col-12">' + fieldHtml('Nama Kompetensi',
-                        inputHtml('competency[]', data.competency, isChecklist ? 'Contoh: Kepatuhan Regulasi & Standar Operasional' : 'Contoh: Job Knowledge / Problem Solving'), true) + '</div>' +
+                        inputHtml('competency[]', compName, isChecklist ? 'Contoh: Kepatuhan Regulasi & Standar Operasional' : 'Contoh: Job Knowledge / Problem Solving'), true) + '</div>' +
                     '<div class="col-12">' + fieldHtml('Definisi Kompetensi',
-                        '<textarea name="definition[]" class="form-control form-control-sm line" rows="2" placeholder="Jelaskan secara singkat deskripsi atau ekspektasi dari kompetensi ini...">' + esc(data.definition) + '</textarea>') + '</div>' +
+                        '<textarea name="definition[]" class="form-control form-control-sm line" rows="2" placeholder="Jelaskan secara singkat deskripsi atau ekspektasi dari kompetensi ini...">' + esc(descText) + '</textarea>') + '</div>' +
                 '</div>' +
                 '<div class="tpl-actions">' +
                     '<div class="tpl-actions-head">' +
@@ -919,15 +924,16 @@
             $(t.box).append($card);
 
             var $list = $card.find('.tpl-action-list');
+            var rawActions = data.indikator != null ? data.indikator : data.key_actions;
             var actions = [];
-            if (typeof data.key_actions === 'string' && $.trim(data.key_actions) !== '') {
+            if (typeof rawActions === 'string' && $.trim(rawActions) !== '') {
                 try {
-                    actions = JSON.parse(data.key_actions);
+                    actions = JSON.parse(rawActions);
                 } catch (e) {
-                    actions = data.key_actions.split('\n');
+                    actions = rawActions.split('\n');
                 }
-            } else if (Array.isArray(data.key_actions)) {
-                actions = data.key_actions;
+            } else if (Array.isArray(rawActions)) {
+                actions = rawActions;
             }
             if (!Array.isArray(actions) || actions.length === 0) { actions = ['']; }
             actions.forEach(function (act) { window.tplAppendActionRow($list, act, true); });
@@ -965,8 +971,9 @@
 
         window.tplAddSingleRow = function (data) {
             data = data || {};
-            var valId = esc(data.md_appraisal_template_item_id || '');
-            var valTitle = esc(data.title || data.statement || '');
+            var valId = esc(data.id != null ? data.id : (data.md_appraisal_template_item_id || ''));
+            var rawTitle = data.parameter != null ? data.parameter : (data.title || data.statement || '');
+            var valTitle = esc(rawTitle);
 
             var trHtml = '<tr>' +
                 '<td class="text-center align-middle font-weight-bold single-row-no text-muted"></td>' +
@@ -985,7 +992,7 @@
             $('#tbody_single_items').append($tr);
             window.tplRefreshSingle();
 
-            if (!data.title) {
+            if (!rawTitle) {
                 $tr.find('input[name="single_statement[]"]').focus();
             }
         };
@@ -1041,8 +1048,9 @@
             }
 
             data = data || {};
-            var valId = esc(data.md_appraisal_template_item_id || '');
-            var valTitle = esc(data.title || data.statement || '');
+            var valId = esc(data.id != null ? data.id : (data.md_appraisal_template_item_id || ''));
+            var rawTitle = data.aspek != null ? data.aspek : (data.title || data.statement || '');
+            var valTitle = esc(rawTitle);
             var valWeight = 1;
 
             var trHtml = '<tr>' +
@@ -1067,7 +1075,7 @@
             $('#tbody_weighted_items').append($tr);
             window.tplRefreshWeighted();
 
-            if (!data.title) {
+            if (!rawTitle) {
                 $tr.find('input[name="weighted_statement[]"]').focus();
             }
         };
@@ -1105,117 +1113,80 @@
         });
 
         /**
-         * Render cards from either:
-         * - Unified redesign `sections` array (`[{ md_appraisal_section_id, section_type, items: [...] }]`), OR
-         * - Legacy flat `items` array (`[{ input_type, category, competency, ... }]`)
+         * Render builder UI directly from DB schema_json.sections[]
          */
-        window.renderTemplateItems = function (sectionsOrItems) {
+        window.renderTemplateItems = function (sections) {
             $('#tpl_container_checklist').empty().removeData('sectionId');
             $('#tpl_container_slider').empty().removeData('sectionId');
             $('#tbody_single_items').empty();
             $('#tbody_weighted_items').empty();
+            $('#table_single_wrap').removeData('sectionId');
+            $('#table_weighted_wrap').removeData('sectionId');
 
-            if (Array.isArray(sectionsOrItems) && sectionsOrItems.length > 0) {
-                // Auto-detect template type from sections:
-                var isOperatorTemplate = false;
-                sectionsOrItems.forEach(function (sec) {
-                    var sType = sec.section_type || sec.input_type || '';
-                    if (sType === 'SINGLE_CHECKLIST' || sType === 'WEIGHTED_CHECKLIST') {
-                        isOperatorTemplate = true;
-                    }
-                    if (Array.isArray(sec.items)) {
-                        sec.items.forEach(function (it) {
-                            var itType = it.input_type || '';
-                            if (itType === 'SINGLE_CHECKLIST' || itType === 'WEIGHTED_CHECKLIST') {
-                                isOperatorTemplate = true;
-                            }
-                        });
-                    }
+            if (Array.isArray(sections) && sections.length > 0) {
+                var isOperatorTemplate = sections.some(function (sec) {
+                    var sType = String(sec.type || '').toUpperCase();
+                    return sType === 'SINGLE_CHECKLIST' || sType === 'WEIGHTED_CHECKLIST';
                 });
 
                 window.tplSetTemplateType(isOperatorTemplate ? 'OPERATOR' : 'STAFF', false);
 
-                var seen = { BOOLEAN: 0, SCORE: 0 };
+                var seen  = { BOOLEAN: 0, SCORE: 0 };
                 var total = { BOOLEAN: 0, SCORE: 0 };
-                var typeOf = function (x) { return x === 'BOOLEAN' ? 'BOOLEAN' : 'SCORE'; };
 
-                var isNestedSections = Array.isArray(sectionsOrItems[0].items) || sectionsOrItems[0].section_type !== undefined;
+                sections.forEach(function (sec) {
+                    var sType = String(sec.type || '').toUpperCase();
+                    var items = Array.isArray(sec.items) ? sec.items : [];
+                    if (sType === 'BOOLEAN' || sType === 'SCORE') {
+                        total[sType] += items.length;
+                    }
+                });
 
-                if (isNestedSections) {
-                    sectionsOrItems.forEach(function (sec) {
-                        if (sec.section_type === 'SINGLE_CHECKLIST') {
-                            $('#table_single_wrap').data('sectionId', sec.md_appraisal_section_id || null);
-                            (sec.items || []).forEach(function (it) {
-                                window.tplAddSingleRow(it);
-                            });
-                        } else if (sec.section_type === 'WEIGHTED_CHECKLIST') {
-                            $('#table_weighted_wrap').data('sectionId', sec.md_appraisal_section_id || null);
-                            (sec.items || []).forEach(function (it) {
-                                window.tplAddWeightedRow(it);
-                            });
-                        } else {
-                            (sec.items || []).forEach(function (it) { total[typeOf(it.input_type || sec.section_type)]++; });
-                        }
-                    });
+                sections.forEach(function (sec) {
+                    var sType = String(sec.type || '').toUpperCase();
+                    var secId = sec.id || null;
+                    var items = Array.isArray(sec.items) ? sec.items : [];
 
-                    sectionsOrItems.forEach(function (sec) {
-                        if (sec.section_type === 'SINGLE_CHECKLIST' || sec.section_type === 'WEIGHTED_CHECKLIST') {
-                            return;
-                        }
-                        var sType = typeOf(sec.section_type);
-                        $(TYPES[sType].box).data('sectionId', sec.md_appraisal_section_id || null);
-
-                        (sec.items || []).forEach(function (it) {
-                            var type = typeOf(it.input_type || sec.section_type);
-                            var cfg = it.config || {};
-                            if (typeof cfg === 'string') {
-                                try { cfg = JSON.parse(cfg); } catch (e) { cfg = {}; }
-                            }
-                            var cardData = {
-                                md_appraisal_template_item_id: it.md_appraisal_template_item_id || '',
-                                competency: cfg.competency || it.title || it.competency || '',
-                                definition: it.description || it.definition || '',
-                                key_actions: cfg.key_actions || it.key_actions || [],
-                                weight: it.weight || 0
-                            };
-                            var collapsed = total[type] > COLLAPSE_AFTER && seen[type] > 0;
-                            seen[type]++;
-                            window.tplAddCard(type, cardData, { collapsed: collapsed, skipRefresh: true });
+                    if (sType === 'SINGLE_CHECKLIST') {
+                        $('#table_single_wrap').data('sectionId', secId);
+                        items.forEach(function (it) { window.tplAddSingleRow(it); });
+                    } else if (sType === 'WEIGHTED_CHECKLIST') {
+                        $('#table_weighted_wrap').data('sectionId', secId);
+                        items.forEach(function (it) { window.tplAddWeightedRow(it); });
+                    } else if (sType === 'BOOLEAN' || sType === 'SCORE') {
+                        $(TYPES[sType].box).data('sectionId', secId);
+                        items.forEach(function (it) {
+                            var collapsed = total[sType] > COLLAPSE_AFTER && seen[sType] > 0;
+                            seen[sType]++;
+                            window.tplAddCard(sType, it, { collapsed: collapsed, skipRefresh: true });
                         });
-                    });
-                } else {
-                    sectionsOrItems.forEach(function (it) { total[typeOf(it.input_type)]++; });
-                    sectionsOrItems.forEach(function (it) {
-                        var type = typeOf(it.input_type);
-                        var collapsed = total[type] > COLLAPSE_AFTER && seen[type] > 0;
-                        seen[type]++;
-                        window.tplAddCard(type, it, { collapsed: collapsed, skipRefresh: true });
-                    });
-                }
+                    }
+                });
             }
+
             window.tplRefresh();
             window.tplRefreshSingle();
             window.tplRefreshWeighted();
         };
 
         /**
-         * Preload Select2 scoping options ({ branch_ids, division_ids, levelling_ids })
+         * Preload Select2 scoping options ({ branch_ids, division_ids, levelling_ids, position_ids })
          */
         window.tplRenderScoping = function (scoping) {
             scoping = scoping || {};
             var pairs = [
-                ['#md_levelling_id', 'levelling_ids', null],
-                ['#md_position_id',  'position_ids',  null],
-                ['#md_division_id',  'division_ids',  null],
-                ['#md_branch_id',    'branch_ids',    null]
+                ['#md_levelling_id', 'levelling_ids'],
+                ['#md_position_id',  'position_ids'],
+                ['#md_division_id',  'division_ids'],
+                ['#md_branch_id',    'branch_ids']
             ];
             pairs.forEach(function (pair) {
                 var $el = $form.find(pair[0]).first();
                 if (!$el.length) return;
                 $el.empty();
-                var list = scoping[pair[1]] || (pair[2] ? scoping[pair[2]] : []) || [];
+                var list = scoping[pair[1]] || [];
                 list.forEach(function (entry) {
-                    var id   = (typeof entry === 'object' && entry !== null) ? (entry.id || entry.md_levelling_id || entry.md_position_id || entry.md_division_id || entry.md_branch_id) : entry;
+                    var id   = (typeof entry === 'object' && entry !== null) ? entry.id : entry;
                     var text = (typeof entry === 'object' && entry !== null) ? (entry.text || entry.name || String(id)) : String(id);
                     if (id !== undefined && id !== null && id !== '') {
                         $el.append(new Option(text, id, true, true));
@@ -1228,7 +1199,7 @@
 
         /**
          * 1. Universal Data Collector
-         * Bundles all frontend state into a single unified object matching CreatePerformanceAppraisalRedesign.
+         * Emits the exact canonical DB schema_json contract directly (zero translation).
          */
         window.tplCollectData = function () {
             var form = $('#form_appraisal_template');
@@ -1248,184 +1219,133 @@
                 position_ids:  toIntArray(form.find('#md_position_id').val() || [])
             };
 
-            var sectionsConfig = [
-                {
-                    containerId: '#tpl_container_checklist',
-                    defaultName: 'KOMPETENSI TAMBAHAN',
-                    sectionType: 'BOOLEAN',
-                    defaultWeight: 0.00,
-                    sequenceOrder: 1,
-                    description: 'Evaluasi biner Ya / Tidak tanpa bobot persentase'
-                },
-                {
-                    containerId: '#tpl_container_slider',
-                    defaultName: 'PERFORMA',
-                    sectionType: 'SCORE',
-                    defaultWeight: 100.00,
-                    sequenceOrder: 2,
-                    description: 'Penilaian dengan skala (0 - 4)'
-                }
-            ];
-
-            var totalScoreWeight = 0;
             var sections = [];
 
-            // Only collect Staff sections if mode is STAFF
             if (currentTplType === 'STAFF') {
-                sectionsConfig.forEach(function (cfg) {
-                    var container = form.find(cfg.containerId);
-                    var cards = container.find('.tpl-card');
-                    var items = [];
-                    var sectionWeight = 0;
-                    var itemOrder = 0;
+                var staffConfigs = [
+                    { containerId: '#tpl_container_checklist', name: 'KOMPETENSI TAMBAHAN', type: 'BOOLEAN' },
+                    { containerId: '#tpl_container_slider',    name: 'PERFORMA',            type: 'SCORE', scale: [0, 4] }
+                ];
 
-                    cards.each(function () {
+                staffConfigs.forEach(function (cfg) {
+                    var container = form.find(cfg.containerId);
+                    var items = [];
+                    var sumWeight = 0;
+
+                    container.find('.tpl-card').each(function (idx) {
                         var card = $(this);
                         if (window.tplSyncActions) window.tplSyncActions(card);
 
-                        itemOrder++;
                         var getVal = function (name) {
                             return card.find('[name="' + name + '"], [name="' + name + '[]"]').val() || '';
                         };
 
                         var cardTitleText = card.find('.tpl-title-text').text().trim();
-                        var competency    = $.trim(getVal('competency'));
-                        var title         = competency || (cardTitleText && cardTitleText !== 'Kelompok Kompetensi Baru' ? cardTitleText : '') || ('Item ' + itemOrder);
-                        var definition    = $.trim(getVal('definition'));
-                        var rawKeyActions = getVal('key_actions') || '[]';
+                        var kompetensi    = $.trim(getVal('competency')) || (cardTitleText && cardTitleText !== 'Kelompok Kompetensi Baru' ? cardTitleText : ('Item ' + (idx + 1)));
+                        var desc          = $.trim(getVal('definition'));
+                        var itemId        = parseInt(getVal('md_appraisal_template_item_id'), 10) || null;
 
-                        var keyActionsList = [];
+                        var indikator = [];
                         try {
-                            keyActionsList = typeof rawKeyActions === 'string' ? JSON.parse(rawKeyActions) : rawKeyActions;
-                            if (!Array.isArray(keyActionsList)) keyActionsList = [];
+                            var parsed = JSON.parse(getVal('key_actions') || '[]');
+                            if (Array.isArray(parsed)) {
+                                indikator = parsed.map(function (s) { return $.trim(s); }).filter(Boolean);
+                            }
                         } catch (e) {
-                            keyActionsList = [];
+                            indikator = [];
                         }
 
-                        var inputType  = getVal('input_type') || cfg.sectionType;
-                        var itemWeight = (inputType === 'BOOLEAN') ? 0 : (parseFloat(getVal('weight')) || 0);
-                        var itemId     = parseInt(getVal('md_appraisal_template_item_id'), 10) || null;
-
-                        if (inputType === 'SCORE') {
-                            sectionWeight += itemWeight;
-                            totalScoreWeight += itemWeight;
-                        }
-
-                        var configObj = {
-                            competency: competency,
-                            key_actions: keyActionsList,
-                            min_score: 0,
-                            max_score: (inputType === 'BOOLEAN' ? 1 : 4)
+                        var entry = {
+                            id: itemId,
+                            kompetensi: kompetensi
                         };
 
-                        items.push({
-                            md_appraisal_template_item_id: itemId,
-                            title: title,
-                            description: definition,
-                            input_type: inputType,
-                            weight: itemWeight,
-                            sequence_order: itemOrder,
-                            is_required: 'Y',
-                            config: configObj
-                        });
+                        if (cfg.type === 'SCORE') {
+                            var bobot = parseFloat(getVal('weight')) || 0;
+                            sumWeight += bobot;
+                            entry.bobot = bobot;
+                        }
+                        if (desc !== '') {
+                            entry.desc = desc;
+                        }
+                        if (indikator.length > 0) {
+                            entry.indikator = indikator;
+                        }
+
+                        items.push(entry);
                     });
 
                     if (items.length === 0) return;
 
-                    if (cfg.sectionType === 'SCORE' && sectionWeight === 0 && items.length > 0) {
+                    // Auto-distribute equal bobot summing to 100% if weights are unset, incomplete, or don't sum to 100
+                    var hasZeroWeight = items.some(function (it) { return !it.bobot || it.bobot <= 0; });
+                    if (cfg.type === 'SCORE' && (sumWeight <= 0 || hasZeroWeight || Math.abs(sumWeight - 100.0) > 0.05)) {
                         var equalW = parseFloat((100.0 / items.length).toFixed(2));
-                        var sumW = 0.0;
+                        var running = 0.0;
                         items.forEach(function (it, idx) {
                             if (idx === items.length - 1) {
-                                it.weight = parseFloat((100.0 - sumW).toFixed(2));
+                                it.bobot = parseFloat((100.0 - running).toFixed(2));
                             } else {
-                                it.weight = equalW;
-                                sumW += equalW;
+                                it.bobot = equalW;
+                                running += equalW;
                             }
                         });
-                        totalScoreWeight = 100.0;
-                        sectionWeight = 100.0;
                     }
 
-                    var finalSecWeight = (cfg.sectionType === 'BOOLEAN')
-                        ? 0.00
-                        : (sectionWeight > 0 ? parseFloat(sectionWeight.toFixed(2)) : cfg.defaultWeight);
-
-                    sections.push({
-                        md_appraisal_section_id: container.data('sectionId') || null,
-                        name: cfg.defaultName,
-                        section_type: cfg.sectionType,
-                        weight: finalSecWeight,
-                        sequence_order: cfg.sequenceOrder,
-                        description: cfg.description,
-                        items: items
-                    });
+                    var secObj = {
+                        id: container.data('sectionId') || null,
+                        name: cfg.name,
+                        type: cfg.type
+                    };
+                    if (cfg.scale) {
+                        secObj.scale = cfg.scale;
+                    }
+                    secObj.items = items;
+                    sections.push(secObj);
                 });
             }
 
-            // Only collect Operator sections if mode is OPERATOR
             if (currentTplType === 'OPERATOR') {
-                // 1. Ambil Checklist Tunggal
                 var singleItems = [];
-                $('#tbody_single_items tr').each(function (i) {
+                $('#tbody_single_items tr').each(function () {
                     var statement = $.trim($(this).find('input[name="single_statement[]"]').val());
                     var itemId    = parseInt($(this).find('input[name="single_item_id[]"]').val(), 10) || null;
                     if (statement) {
                         singleItems.push({
-                            md_appraisal_template_item_id: itemId,
-                            title: statement,
-                            description: '',
-                            input_type: 'SINGLE_CHECKLIST',
-                            weight: 0,
-                            sequence_order: i + 1,
-                            is_required: 'Y',
-                            config: { min_score: 0, max_score: 1 }
+                            id: itemId,
+                            parameter: statement
                         });
                     }
                 });
 
                 if (singleItems.length > 0) {
                     sections.push({
-                        md_appraisal_section_id: $('#table_single_wrap').data('sectionId') || null,
+                        id: $('#table_single_wrap').data('sectionId') || null,
                         name: 'PENILAIAN TAMBAHAN',
-                        section_type: 'SINGLE_CHECKLIST',
-                        weight: 0.00,
-                        sequence_order: 3,
-                        description: 'Daftar verifikasi biner langsung per baris',
+                        type: 'SINGLE_CHECKLIST',
                         items: singleItems
                     });
                 }
 
-                // 2. Ambil Checklist Berbobot
                 var weightedItems = [];
-                var sumWeightedPoints = 0;
-                $('#tbody_weighted_items tr').each(function (i) {
+                $('#tbody_weighted_items tr').each(function () {
                     var statement = $.trim($(this).find('input[name="weighted_statement[]"]').val());
-                    var point     = parseFloat($(this).find('input[name="weighted_point[]"]').val()) || 1;
                     var itemId    = parseInt($(this).find('input[name="weighted_item_id[]"]').val(), 10) || null;
                     if (statement) {
-                        sumWeightedPoints += point;
                         weightedItems.push({
-                            md_appraisal_template_item_id: itemId,
-                            title: statement,
-                            description: '',
-                            input_type: 'WEIGHTED_CHECKLIST',
-                            weight: point,
-                            sequence_order: i + 1,
-                            is_required: 'Y',
-                            config: { min_score: 1, max_score: 3 }
+                            id: itemId,
+                            aspek: statement,
+                            bobot: 1
                         });
                     }
                 });
 
                 if (weightedItems.length > 0) {
                     sections.push({
-                        md_appraisal_section_id: $('#table_weighted_wrap').data('sectionId') || null,
+                        id: $('#table_weighted_wrap').data('sectionId') || null,
                         name: 'PENILAIAN KINERJA',
-                        section_type: 'WEIGHTED_CHECKLIST',
-                        weight: parseFloat(sumWeightedPoints.toFixed(2)),
-                        sequence_order: 4,
-                        description: 'Matriks aspek penilaian berbobot',
+                        type: 'WEIGHTED_CHECKLIST',
+                        scale: [1, 3],
                         items: weightedItems
                     });
                 }
@@ -1434,22 +1354,23 @@
             var rawTemplateId = parseInt($('#md_appraisal_template_id').val(), 10) || null;
 
             return {
-                md_appraisal_template_id: rawTemplateId,
+                id: rawTemplateId,
                 template_code: $.trim($('#template_code').val() || ''),
                 title: $.trim($('#title').val() || ''),
                 description: $.trim($('#description').val() || ''),
                 version: parseInt($('#version').val(), 10) || 1,
                 isactive: $('#isactive').is(':checked') ? 'Y' : 'N',
+                target_group: currentTplType === 'OPERATOR' ? 'OPERATOR' : 'PERMANENT',
                 scoping: scoping,
-                sections: sections,
-                total_score_weight: parseFloat(totalScoreWeight.toFixed(2)),
-                is_weight_valid: Math.abs(totalScoreWeight - 100.0) <= 0.05
+                schema: {
+                    sections: sections
+                }
             };
         };
 
         /**
          * 2. Frontend Validator
-         * Validates header fields, competency cards, indicators, and 100% weight rule.
+         * Validates header fields, competency cards, indicators, and Operator 5-item rule.
          */
         window.tplValidate = function (data) {
             var fail = function (msg, $el) { return { ok: false, msg: msg, $el: $el || null }; };
@@ -1457,7 +1378,13 @@
 
             if (!$.trim(data.template_code)) return fail('Kode template wajib diisi.', $('#template_code'));
             if (!$.trim(data.title))         return fail('Judul template wajib diisi.', $('#title'));
-            if (!data.sections || data.sections.length === 0) {
+
+            if (!currentTplType) {
+                return fail('Silakan pilih Tipe Template Penilaian (Staff atau Operator) terlebih dahulu.', $('#type_staff'));
+            }
+
+            var sections = (data.schema && Array.isArray(data.schema.sections)) ? data.schema.sections : [];
+            if (sections.length === 0) {
                 return fail('Template harus memiliki minimal satu butir kriteria atau aspek penilaian.');
             }
 
@@ -1474,11 +1401,6 @@
             });
             if (bad) return bad;
 
-            if (!currentTplType) {
-                return fail('Silakan pilih Tipe Template Penilaian (Staff atau Operator) terlebih dahulu.', $('#type_staff'));
-            }
-
-            // Periksa butir checklist berbobot untuk template OPERATOR (wajib tepat 5 butir, bobot 1)
             if (currentTplType === 'OPERATOR') {
                 var weightedRows = $('#tbody_weighted_items tr');
                 if (weightedRows.length !== 5) {
@@ -1486,7 +1408,6 @@
                 }
             }
 
-            // Periksa butir checklist tunggal jika ada baris kosong
             $('#tbody_single_items tr').each(function () {
                 var $inp = $(this).find('input[name="single_statement[]"]');
                 if (!$.trim($inp.val())) {
@@ -1496,7 +1417,6 @@
             });
             if (bad) return bad;
 
-            // Periksa butir checklist berbobot jika ada baris kosong
             $('#tbody_weighted_items tr').each(function () {
                 var $inp = $(this).find('input[name="weighted_statement[]"]');
                 if (!$.trim($inp.val())) {
@@ -1510,55 +1430,185 @@
         };
 
         /**
-         * 3. Cleanup helper after save completes
+         * Toggle readonly state across all header, scoping, and builder controls.
          */
-        window.tplCleanupAfterSave = function () {
-            var form = $('#form_appraisal_template');
-            form.find('.tpl-tmp-line').removeClass('line tpl-tmp-line');
-            form.find('.custom-tpl-item').remove();
+        window.tplSetReadonly = function (readonly) {
+            var $f = $('#form_appraisal_template');
+            $f.find('input, textarea, select').not('#version').prop('disabled', !!readonly);
+            $f.find('.tpl-del, .tpl-add-row, .tpl-row-del, .btn-add-single, .btn-add-weighted, #btn_add_checklist_card, #btn_add_slider_card').toggle(!readonly);
+            $f.find('[data-tpl="add-card"], [data-tpl="add-row"], [data-tpl="del-card"], [data-tpl="del-row"]').toggle(!readonly);
+            $('.card-button .tpl-save-form').toggle(!readonly);
         };
+
+        /**
+         * Open inline form card matching Process.js Edit() UI transitions 1:1
+         * (.card-main, .card-form, .card-button, div.filter_page, .card-header buttons, breadcrumbs).
+         */
+        window.tplOpenFormCard = function (titleText, readonly) {
+            var $container = $('.container').first();
+            var $mainPage  = $container.find('.main_page');
+            var $card      = $mainPage.find('.card').first();
+
+            $container.find('div.filter_page').css('display', 'none');
+            $mainPage.find('.card-main').css('display', 'none');
+            $card.find('.card-header').find('button').css('display', 'none');
+            $mainPage.find('.card-form').css('display', 'block');
+            $('.card-button').css('display', 'block');
+
+            if (titleText) {
+                $card.find('.card-title').first().html(titleText);
+            }
+
+            // Mirror Process.js breadcrumb update (and keep global `ul` synced for .close_form)
+            var $bc = $container.find('.page-header ul.breadcrumbs');
+            if ($bc.length) {
+                $bc.find('li').each(function (idx) {
+                    if (idx > 2) $(this).remove();
+                });
+                $bc.find('li.nav-item > a').attr('href', typeof CURRENT_URL !== 'undefined' ? CURRENT_URL : '#');
+                $bc.append(
+                    '<li class="separator"><i class="flaticon-right-arrow"></i></li>' +
+                    '<li class="nav-item"><a class="text-primary font-weight-bold">' + (readonly ? 'Detail' : 'Update') + '</a></li>'
+                );
+                if (typeof ul !== 'undefined') {
+                    ul = $bc;
+                }
+            }
+
+            window.tplSetReadonly(!!readonly);
+        };
+
+        /**
+         * Close inline form card matching Process.js .close_form UI transitions 1:1.
+         */
+        window.tplCloseFormCard = function () {
+            var $container = $('.container').first();
+            var $mainPage  = $container.find('.main_page');
+            var $card      = $mainPage.find('.card').first();
+            var oriTitle   = $.trim($container.find('.page-title').first().text());
+
+            $mainPage.find('.card-form').css('display', 'none');
+            $('.card-button').css('display', 'none');
+            $mainPage.find('.card-main').css('display', 'block');
+            $container.find('div.filter_page').css('display', 'block');
+            $card.find('.card-header').find('button').show();
+
+            if (oriTitle) {
+                $card.find('.card-title').first().html(oriTitle);
+            }
+
+            var $bc = $container.find('.page-header ul.breadcrumbs');
+            if ($bc.length) {
+                $bc.find('li').each(function (idx) {
+                    if (idx > 2) $(this).remove();
+                });
+            }
+
+            $('html, body').animate({ scrollTop: $('.main-panel').offset().top }, 300);
+        };
+
+        /**
+         * Clear validation error states & inline error labels.
+         */
+        function clearValidationErrors() {
+            var $f = $('#form_appraisal_template');
+            $f.find('.is-invalid').removeClass('is-invalid');
+            $f.find('[id^="error_"]').text('');
+        }
 
         /**
          * Reset seluruh isi builder form ke kondisi awal (kosong & default Tab 1)
          */
         window.tplResetForm = function () {
             var $f = $('#form_appraisal_template');
-            window.tplCleanupAfterSave();
+            clearValidationErrors();
 
-            // Clear template IDs to prevent edit check on a newly created template
             $f.find('#md_appraisal_template_id').val('');
-            $f.find('input[name="id"]').val('');
-            if (typeof ID !== 'undefined') {
-                ID = 0;
-            }
+            $f.find('#template_code').val('');
+            $f.find('#title').val('');
+            $f.find('#description').val('');
+            $f.find('#isactive').prop('checked', true);
+            $f.find('#version').val('1').prop('readonly', true);
+            $('#btn_form_clone_version').hide();
 
-            // Set template type to unchosen (hiding questionnaire)
+            window.tplSetReadonly(false);
             window.tplSetTemplateType(null, false);
-
-            // Kosongkan semua kontainer kartu dan baris tabel
             window.renderTemplateItems([]);
             window.tplRenderScoping({});
 
-            // Reset tab navigasi aktif ke Tab 1 (Grouped Kompetensi)
             $('a#tab-slider[data-toggle="pill"]').tab('show');
-
-            $f.find('#version').val('1').prop('readonly', true);
-            $f.find('.is-invalid').removeClass('is-invalid');
             window.tplUpdateTargetSummary();
         };
 
         /**
-         * 4. Pre-Save Processor (called directly by Process.js before collecting form fields)
-         * Validates data, masks internal card/scoping inputs with .line, and injects unified `payload`.
+         * 3. Direct Edit / View Loader (GET template-penilaian/show/{id})
+         * Replaces Process.js Edit() + ajaxSuccess + setTimeout(30) hacks.
          */
-        window.tplPrepareSave = function () {
-            var form = $('#form_appraisal_template');
-            if (!form.length || !form.is(':visible')) return true;
+        window.tplEdit = function (id, mode) {
+            if (!id) return;
+            var isViewOnly = (String(mode || '').toUpperCase() === 'VIEW');
+            var $card = $('.main_page .card').first();
+            $card.addClass('is-loading');
 
-            window.tplCleanupAfterSave();
+            $.ajax({
+                url: ADMIN_URL + 'template-penilaian/show/' + id,
+                type: 'GET',
+                dataType: 'JSON',
+                success: function (res) {
+                    $card.removeClass('is-loading');
+                    if (!res || !res.status || !res.data) {
+                        var errMsg = (res && res.message) ? res.message : 'Gagal memuat detail template.';
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire('Error', errMsg, 'error');
+                        } else {
+                            alert(errMsg);
+                        }
+                        return;
+                    }
+
+                    var d = res.data;
+                    window.tplResetForm();
+
+                    var $f = $('#form_appraisal_template');
+                    $f.find('#md_appraisal_template_id').val(d.id || '');
+                    $f.find('#template_code').val(d.template_code || '');
+                    $f.find('#title').val(d.title || '');
+                    $f.find('#description').val(d.description || '');
+                    $f.find('#version').val(d.version || 1).prop('readonly', true);
+                    $f.find('#isactive').prop('checked', d.isactive === 'Y');
+
+                    var sections = (d.schema && Array.isArray(d.schema.sections)) ? d.schema.sections : [];
+                    window.renderTemplateItems(sections);
+                    window.tplRenderScoping(d.scoping || {});
+
+                    var isDraft     = (d.status === 'DRAFT' || d.status === 'DR');
+                    var isPublished = (d.status === 'PUBLISHED' || d.status === 'CO');
+                    $('#btn_form_clone_version').toggle(isPublished);
+
+                    var locked = isViewOnly || !!d.in_use || (!isDraft && !isPublished);
+                    window.tplOpenFormCard(d.title || '', locked);
+                },
+                error: function (xhr, err, msg) {
+                    $card.removeClass('is-loading');
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire('Error', 'Gagal memuat detail template (' + msg + ').', 'error');
+                    }
+                }
+            });
+        };
+
+        /**
+         * 4. Direct JSON Save Handler (POST template-penilaian/create)
+         * Replaces Process.js FormData + .line masking + ajaxPrefilter hijacking.
+         */
+        window.tplSave = function () {
+            var $f = $('#form_appraisal_template');
+            if (!$f.length || !$f.is(':visible')) return;
+
+            clearValidationErrors();
 
             var data = window.tplCollectData();
-            if (!data) return true;
+            if (!data) return;
 
             var result = window.tplValidate(data);
             if (!result.ok) {
@@ -1576,25 +1626,56 @@
                 } else if (typeof Swal !== 'undefined') {
                     Swal.fire({ type: 'warning', title: result.msg });
                 }
-                return false;
+                return;
             }
 
-            // Mask card inputs, table line inputs & target scoping selects so Process.js only serializes header + unified payload
-            form.find('.tpl-card :input, #tbody_single_items :input, #tbody_weighted_items :input, #md_position_id, #md_levelling_id, #md_division_id, #md_branch_id')
-                .not('.line')
-                .addClass('line tpl-tmp-line');
+            var $btn = $('.card-button .tpl-save-form');
+            var origHtml = $btn.html();
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm mr-2" role="status" aria-hidden="true"></span>Menyimpan...');
 
-            var holder = form.find('#tpl_header_row');
-            if (!holder.length) holder = form.find('.row').first();
+            $.ajax({
+                url: ADMIN_URL + 'template-penilaian/create',
+                type: 'POST',
+                contentType: 'application/json; charset=utf-8',
+                data: JSON.stringify(data),
+                dataType: 'JSON',
+                success: function (res) {
+                    $btn.prop('disabled', false).html(origHtml);
 
-            $('<input>', {
-                type: 'hidden',
-                'class': 'custom-tpl-item',
-                name: 'payload',
-                value: JSON.stringify(data)
-            }).appendTo(holder);
-
-            return true;
+                    if (res && res.status) {
+                        if (typeof Toast !== 'undefined') {
+                            Toast.fire({ type: 'success', title: res.message || 'Template berhasil disimpan.' });
+                        }
+                        window.tplResetForm();
+                        window.tplCloseFormCard();
+                        if (typeof reloadTable === 'function') {
+                            reloadTable();
+                        }
+                    } else {
+                        if (res && res.errors && typeof res.errors === 'object') {
+                            Object.keys(res.errors).forEach(function (field) {
+                                $('#error_' + field).text(res.errors[field]);
+                                $('#' + field).addClass('is-invalid');
+                            });
+                        }
+                        var errMsg = (res && res.message) ? res.message : 'Gagal menyimpan template penilaian.';
+                        if (typeof Toast !== 'undefined') {
+                            Toast.fire({ type: 'error', title: errMsg });
+                        } else if (typeof Swal !== 'undefined') {
+                            Swal.fire('Gagal Menyimpan', errMsg, 'error');
+                        }
+                    }
+                },
+                error: function (xhr, err, msg) {
+                    $btn.prop('disabled', false).html(origHtml);
+                    var errMsg = (xhr && xhr.responseJSON && xhr.responseJSON.message)
+                        ? xhr.responseJSON.message
+                        : ('Terjadi kesalahan sistem (' + msg + ').');
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire('Error', errMsg, 'error');
+                    }
+                }
+            });
         };
 
         /**
@@ -1624,95 +1705,26 @@
             }
         };
 
-        // Self-contained AJAX hooks for Edit / Save / Reset so global Process.js / Event.js remain untouched
+        // Detach Process.js direct .click() handler on the shared Save button (.card-button .save_form)
+        function detachProcessSaveButton() {
+            $('.card-button .save_form')
+                .off('click')
+                .removeClass('save_form')
+                .addClass('tpl-save-form');
+        }
+        detachProcessSaveButton();
+        $(detachProcessSaveButton);
+
         if (!window.__tplEventsBound) {
             window.__tplEventsBound = true;
 
-            // 1. Intercept Save / Edit / Clear via jQuery.ajaxPrefilter & ajaxComplete
-            $.ajaxPrefilter(function (options, originalOptions, jqXHR) {
-                var $f = $('#form_appraisal_template');
-                if (!$f.length || !$f.is(':visible')) return;
-
-                var type = String(options.type || originalOptions.type || 'GET').toUpperCase();
-                var url  = String(options.url || '');
-
-                // Intercept Save Form POST with FormData
-                if (type === 'POST' && options.data instanceof FormData && url.indexOf('/create') !== -1) {
-                    var data = window.tplCollectData();
-                    if (!data) return;
-
-                    var result = window.tplValidate(data);
-                    if (!result.ok) {
-                        jqXHR.abort();
-                        var $card = result.$el ? result.$el.closest('.tpl-card') : $();
-                        var $pane = $card.closest('.tab-pane');
-                        if ($pane.length && !$pane.hasClass('active')) {
-                            $('a[data-toggle="pill"][href="#' + $pane.attr('id') + '"]').tab('show');
-                        }
-                        if ($card.length && window.tplToggleCard) window.tplToggleCard($card, true);
-                        if (result.$el && result.$el.length) {
-                            result.$el.addClass('is-invalid').one('input', function () { $(this).removeClass('is-invalid'); }).focus();
-                        }
-                        if (typeof Toast !== 'undefined') {
-                            Toast.fire({ type: 'warning', title: result.msg });
-                        } else if (typeof Swal !== 'undefined') {
-                            Swal.fire({ type: 'warning', title: result.msg });
-                        }
-                        return;
-                    }
-
-                    // Ensure unified payload is attached to FormData even if Process.js built FormData before our handler
-                    options.data.set('payload', JSON.stringify(data));
-                    if (data.md_appraisal_template_id) {
-                        options.data.set('md_appraisal_template_id', String(data.md_appraisal_template_id));
-                        options.data.set('id', String(data.md_appraisal_template_id));
-                    } else {
-                        if (typeof options.data.delete === 'function') {
-                            options.data.delete('id');
-                            options.data.delete('md_appraisal_template_id');
-                        }
-                    }
-                    // Strip raw card array keys and checklist line keys if any leaked into FormData
-                    ['category[]', 'competency[]', 'weight[]', 'definition[]', 'key_actions[]', 'input_type[]', 'md_appraisal_template_item_id[]',
-                     'category', 'competency', 'weight', 'definition', 'key_actions', 'input_type', 'md_appraisal_template_item_id',
-                     'single_statement[]', 'single_item_id[]', 'single_statement', 'single_item_id',
-                     'weighted_statement[]', 'weighted_point[]', 'weighted_item_id[]', 'weighted_statement', 'weighted_point', 'weighted_item_id'].forEach(function (k) {
-                        if (typeof options.data.delete === 'function') {
-                            options.data.delete(k);
-                        }
-                    });
-                }
+            $(document).on('click', '.tpl-save-form', function (e) {
+                e.preventDefault();
+                window.tplSave();
             });
 
-            // 2. Listen for show/edit AJAX response to render cards & scoping automatically
-            $(document).ajaxSuccess(function (event, xhr, settings, response) {
-                var $f = $('#form_appraisal_template');
-                if (!$f.length) return;
-
-                var url = String((settings && settings.url) || '');
-                if (url.indexOf('/show/') === -1) return;
-
-                var res = response;
-                if (typeof res === 'string') {
-                    try { res = JSON.parse(res); } catch (e) { return; }
-                }
-                if (!Array.isArray(res) || !res[0] || !res[0].message) return;
-
-                var msg = res[0].message;
-                if (msg.sections || msg.items) {
-                    setTimeout(function () {
-                        window.renderTemplateItems(msg.sections || msg.items || []);
-                    }, 30);
-                }
-                if (msg.scoping) {
-                    setTimeout(function () {
-                        window.tplRenderScoping(msg.scoping || {});
-                    }, 30);
-                }
-            });
-
-            // 3. Reset cards & scoping when New / Close / X button is clicked
             $(document).on('click', '.new_form', function () {
+                detachProcessSaveButton();
                 window.tplResetForm();
             });
 
@@ -1720,10 +1732,7 @@
                 var $f = $('#form_appraisal_template');
                 if (!$f.length) return;
                 setTimeout(function () {
-                    window.tplCleanupAfterSave();
-                    if (!$('#md_appraisal_template_id').val()) {
-                        window.tplResetForm();
-                    }
+                    window.tplResetForm();
                 }, 50);
             });
 
@@ -1772,30 +1781,6 @@
                 }
             });
         }
-
-        // Show/hide Clone button in form based on template status
-        $(document).ajaxComplete(function (event, xhr, settings) {
-            if (settings.url && settings.url.indexOf(CURRENT_URL + '/show/') !== -1) {
-                try {
-                    var json = JSON.parse(xhr.responseText);
-                    var header = (json && json[0] && json[0].message && json[0].message.header) ? json[0].message.header : null;
-                    var status = '';
-                    if (header && Array.isArray(header)) {
-                        header.forEach(function (h) {
-                            if (h.field === 'status') status = h.label || h.value;
-                        });
-                    }
-                    var isPub = (status === 'CO' || status === 'PUBLISHED');
-                    if (isPub) {
-                        $('#btn_form_clone_version').show();
-                    } else {
-                        $('#btn_form_clone_version').hide();
-                    }
-                } catch (e) {}
-            } else if (settings.url && settings.url.indexOf(CURRENT_URL + '/create') !== -1) {
-                $('#btn_form_clone_version').hide();
-            }
-        });
 
         window.tplUpdateTargetSummary();
         window.tplSetTemplateType(null, false);

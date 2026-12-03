@@ -543,10 +543,10 @@ class PerformanceAppraisal extends BaseController
                 $cycleTitle   = $val['cycle_title'] ?? '-';
                 $cycleStatus  = $val['cycle_status'] ?? 'OPEN';
                 $empName      = !empty($val['employee_name']) ? mb_strtoupper($val['employee_name'], 'UTF-8') : '-';
-                $posName      = $val['position_name'] ?? '-';
-                $levelName    = $val['level_name'] ?? '-';
-                $divName      = $val['division_name'] ?? '-';
-                $branchName   = $val['branch_name'] ?? '';
+                $posName      = !empty($val['position_name']) ? mb_strtoupper($val['position_name'], 'UTF-8') : '-';
+                $levelName    = !empty($val['level_name']) ? mb_strtoupper($val['level_name'], 'UTF-8') : '-';
+                $divName      = !empty($val['division_name']) ? mb_strtoupper($val['division_name'], 'UTF-8') : '-';
+                $branchName   = !empty($val['branch_name']) ? mb_strtoupper($val['branch_name'], 'UTF-8') : '';
                 $nik          = $val['nik'] ?? '-';
 
                 // Cycle Column

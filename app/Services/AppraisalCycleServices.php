@@ -56,14 +56,16 @@ class AppraisalCycleServices extends BaseServices
         }
 
         // Pre-flight readiness check (mirrors Simulasi Distribusi can_blast gate)
-        $generator   = new AppraisalGeneratorServices();
-        $preview     = $generator->previewBatchForCycle($cycleId);
-        $summary     = $preview['summary'] ?? [];
-        $draftCount  = (int) ($summary['draft_template'] ?? 0);
-        $readyCount  = (int) ($summary['ready'] ?? 0);
+        $generator       = new AppraisalGeneratorServices();
+        $preview         = $generator->previewBatchForCycle($cycleId);
+        $summary         = $preview['summary'] ?? [];
+        $conflictCount   = (int) ($summary['template_conflict'] ?? 0);
+        $conflictSamples = (array) ($summary['conflict_samples'] ?? []);
+        $readyCount      = (int) ($summary['ready'] ?? 0);
 
-        if ($draftCount > 0) {
-            throw new BusinessException("Tidak dapat membuka siklus: Terdapat {$draftCount} karyawan yang hanya cocok dengan template berstatus DRAFT. Terbitkan (publish) template tersebut terlebih dahulu.");
+        if ($conflictCount > 0) {
+            $detail = !empty($conflictSamples) ? ' Contoh: ' . implode('; ', $conflictSamples) : '';
+            throw new BusinessException("Tidak dapat membuka siklus: Terdapat {$conflictCount} karyawan yang mengalami konflik template (skor spesifisitas seri). Selesaikan konflik scope template terlebih dahulu.{$detail}");
         }
         if ($readyCount <= 0) {
             throw new BusinessException('Tidak dapat membuka siklus: Tidak ada karyawan yang siap dirilis. Pastikan terdapat template PUBLISHED yang cocok dan atasan langsung terdata.');

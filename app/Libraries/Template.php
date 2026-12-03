@@ -636,10 +636,10 @@ class Template
         $actionBtns = '';
         if ($isDraft) {
             if ($canUpdate) {
-                $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" id="' . $id . '" title="Edit Template"><i class="fas fa-edit text-info"></i></a>';
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\')" id="' . $id . '" title="Edit Template"><i class="fas fa-edit text-info"></i></a>';
                 $actionBtns .= '<a class="btn btn-sm" onclick="window.tplPublish(\'' . $id . '\')" title="Publish Template"><i class="fas fa-check-circle text-success"></i></a>';
             } else {
-                $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'CO\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
             }
             if ($canDelete) {
                 $actionBtns .= '<a class="btn btn-sm" onclick="Destroy(\'' . $id . '\')" title="Hapus Draft"><i class="fas fa-trash-alt text-danger"></i></a>';
@@ -647,16 +647,16 @@ class Template
         } elseif ($isPublished) {
             if (!$inUse) {
                 if ($canUpdate) {
-                    $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" id="' . $id . '" title="Edit Template (Belum Pernah Digunakan)"><i class="fas fa-edit text-info"></i></a>';
+                    $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\')" id="' . $id . '" title="Edit Template (Belum Pernah Digunakan)"><i class="fas fa-edit text-info"></i></a>';
                     $actionBtns .= '<a class="btn btn-sm" onclick="window.tplUnpublish(\'' . $id . '\')" title="Batalkan Publish (Kembalikan ke Draft)"><i class="fas fa-undo text-warning"></i></a>';
                 } else {
-                    $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'CO\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
+                    $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
                 }
                 if ($canDelete) {
                     $actionBtns .= '<a class="btn btn-sm" onclick="Destroy(\'' . $id . '\')" title="Hapus Template (Belum Pernah Digunakan)"><i class="fas fa-trash-alt text-danger"></i></a>';
                 }
             } else {
-                $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'CO\')" id="' . $id . '" data-status="CO" title="Lihat Detail (Terkunci: ' . $usageCount . ' Penilaian)"><i class="fas fa-eye text-info"></i></a>';
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="CO" title="Lihat Detail (Terkunci: ' . $usageCount . ' Penilaian)"><i class="fas fa-eye text-info"></i></a>';
                 if ($canUpdate) {
                     $actionBtns .= '<a class="btn btn-sm" onclick="window.tplClone(\'' . $id . '\')" title="Buat Versi Baru (Draft)"><i class="fas fa-code-branch text-warning"></i></a>';
                     $actionBtns .= '<a class="btn btn-sm" onclick="window.tplArchive(\'' . $id . '\')" title="Nonaktifkan / Arsipkan Template (Terkunci)"><i class="fas fa-power-off text-secondary"></i></a>';
@@ -664,7 +664,7 @@ class Template
             }
         } else {
             // ARCHIVED or others
-            $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'VO\')" id="' . $id . '" data-status="VO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
+            $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="VO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
             if ($canUpdate) {
                 $actionBtns .= '<a class="btn btn-sm" onclick="window.tplActivate(\'' . $id . '\')" title="Aktifkan Kembali Template (Published)"><i class="fas fa-check-circle text-success"></i></a>';
             }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\BusinessException;
 use App\Exceptions\NotFoundException;
 use App\Models\M_AppraisalTemplate;
 use CodeIgniter\Database\BaseConnection;
@@ -93,14 +94,14 @@ class AppraisalTemplateResolverServices extends BaseServices
             static fn(array $tpl): bool => ($tpl['status'] ?? '') === M_AppraisalTemplate::STATUS_PUBLISHED
         ));
 
-        $best = $this->selectBestMatch($publishedCandidates, $scopesByTpl, $branchIds, $divisionIds, $levellingId, $positionId, $expectedTargetGroup);
+        $best = $this->selectBestMatch($publishedCandidates, $scopesByTpl, $branchIds, $divisionIds, $levellingId, $positionId, $expectedTargetGroup, true);
 
         if (! $best && $includeDraft) {
             $draftCandidates = array_values(array_filter(
                 $candidates,
                 static fn(array $tpl): bool => ($tpl['status'] ?? '') === M_AppraisalTemplate::STATUS_DRAFT
             ));
-            $best = $this->selectBestMatch($draftCandidates, $scopesByTpl, $branchIds, $divisionIds, $levellingId, $positionId, $expectedTargetGroup);
+            $best = $this->selectBestMatch($draftCandidates, $scopesByTpl, $branchIds, $divisionIds, $levellingId, $positionId, $expectedTargetGroup, false);
         }
 
         if (! $best) {
@@ -192,8 +193,10 @@ class AppraisalTemplateResolverServices extends BaseServices
 
     /**
      * Select the highest-scoring matching template from an ordered candidate list.
+     * When $throwOnTie is true and multiple templates tie at the highest score,
+     * throws a BusinessException instead of silently picking one.
      *
-     * @return array{template: array, score: int}|null
+     * @return array{template: array, score: int, scopes: array}|null
      */
     private function selectBestMatch(
         array $candidates,
@@ -202,10 +205,11 @@ class AppraisalTemplateResolverServices extends BaseServices
         array $divisionIds,
         int $levellingId,
         int $positionId,
-        string $expectedTargetGroup
+        string $expectedTargetGroup,
+        bool $throwOnTie = true
     ): ?array {
-        $bestMatch = null;
-        $bestScore = -1;
+        $bestMatches = [];
+        $bestScore   = -1;
 
         foreach ($candidates as $tpl) {
             $tplGroup = strtoupper(trim((string) ($tpl['target_group'] ?? '')));
@@ -248,16 +252,32 @@ class AppraisalTemplateResolverServices extends BaseServices
                 + (! empty($tplBranches) ? 1 : 0);
 
             if ($score > $bestScore) {
-                $bestScore = $score;
-                $bestMatch = $tpl;
+                $bestScore   = $score;
+                $bestMatches = [$tpl];
+            } elseif ($score === $bestScore) {
+                $bestMatches[] = $tpl;
             }
         }
 
-        if (! $bestMatch) {
+        if (empty($bestMatches)) {
             return null;
         }
 
-        $bestId = (int) $bestMatch['md_appraisal_template_id'];
+        if ($throwOnTie && count($bestMatches) > 1) {
+            $labels = array_map(static function (array $t): string {
+                $code  = $t['template_code'] ?? ('#' . ($t['md_appraisal_template_id'] ?? '?'));
+                $title = $t['title'] ?? '';
+                $ver   = (int) ($t['version'] ?? 1);
+                return "[{$code}] {$title} (v{$ver})";
+            }, $bestMatches);
+
+            throw new BusinessException(
+                'Konflik template (skor spesifisitas seri ' . $bestScore . '): ' . implode(' vs ', $labels)
+            );
+        }
+
+        $bestMatch = $bestMatches[0];
+        $bestId    = (int) $bestMatch['md_appraisal_template_id'];
 
         return [
             'template' => $bestMatch,

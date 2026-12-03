@@ -38,8 +38,9 @@ class AppraisalTemplateServices extends BaseServices
      */
     public function saveTemplate(array $payload, int $userId, ?int $templateId = null): int
     {
+        $rawSections = $payload['schema']['sections'] ?? $payload['sections'] ?? [];
         $sections = array_values(array_filter(
-            (array) ($payload['sections'] ?? []),
+            (array) $rawSections,
             static fn($s) => !empty($s['items']) && is_array($s['items'])
         ));
         $scoping = (array) ($payload['scoping'] ?? []);
@@ -65,7 +66,7 @@ class AppraisalTemplateServices extends BaseServices
         if ($hasOperator) {
             $weightedItemCount = 0;
             foreach ($sections as &$sec) {
-                $secType = $sec['section_type'] ?? '';
+                $secType = strtoupper((string) ($sec['type'] ?? $sec['section_type'] ?? ''));
                 if (in_array($secType, ['SCORE', 'BOOLEAN'], true)) {
                     throw new ValidationException('Template Operator hanya boleh menggunakan Single Checklist dan Weighted Checklist.');
                 }
@@ -73,10 +74,9 @@ class AppraisalTemplateServices extends BaseServices
                     foreach ($sec['items'] as &$item) {
                         $weightedItemCount++;
                         // Lock Operator weight to 1 to preserve the 5-15 predicate range
-                        $item['weight'] = 1;
+                        $item['bobot'] = 1;
                     }
                     unset($item);
-                    $sec['weight'] = (float) count($sec['items']);
                 }
             }
             unset($sec);
@@ -86,20 +86,23 @@ class AppraisalTemplateServices extends BaseServices
             }
         } else {
             foreach ($sections as $sec) {
-                $secType = $sec['section_type'] ?? '';
+                $secType = strtoupper((string) ($sec['type'] ?? $sec['section_type'] ?? ''));
                 if (in_array($secType, ['SINGLE_CHECKLIST', 'WEIGHTED_CHECKLIST'], true)) {
                     throw new ValidationException('Template Staff/Supervisor hanya boleh menggunakan Checklist dan Skala.');
                 }
             }
         }
 
+        $targetGroup = $hasOperator ? 'OPERATOR' : 'PERMANENT';
+        $schemaJson  = self::normalizeSchema(['sections' => $sections], $targetGroup);
+
         $totalScoreWeight = 0.0;
         $hasScore         = false;
-        foreach ($sections as $sec) {
-            foreach ($sec['items'] as $item) {
-                if (($item['input_type'] ?? '') === 'SCORE') {
+        foreach ($schemaJson['sections'] as $sec) {
+            if (($sec['type'] ?? '') === 'SCORE') {
+                foreach ($sec['items'] as $item) {
                     $hasScore          = true;
-                    $totalScoreWeight += (float) ($item['weight'] ?? 0);
+                    $totalScoreWeight += (float) ($item['bobot'] ?? 0);
                 }
             }
         }
@@ -111,13 +114,11 @@ class AppraisalTemplateServices extends BaseServices
         $db->transBegin();
 
         try {
-            // 1. Header persistence (with target_group & compact schema_json)
+            // 1. Header persistence (with target_group & normalized schema_json)
             $code        = trim((string) ($payload['template_code'] ?? ''));
             $title       = trim((string) ($payload['title'] ?? ''));
             $description = trim((string) ($payload['description'] ?? ''));
             $isactive    = (($payload['isactive'] ?? 'N') === 'Y') ? 'Y' : 'N';
-            $targetGroup = $hasOperator ? 'OPERATOR' : 'PERMANENT';
-            $schemaJson  = self::compactSchema($sections, $targetGroup);
 
             $existing = null;
             if (!empty($templateId)) {
@@ -488,6 +489,67 @@ class AppraisalTemplateServices extends BaseServices
     }
 
     /**
+     * Sync target scoping across the 4 mapping tables for a template,
+     * enforcing immutability for in-use PUBLISHED templates and scope-conflict checks.
+     *
+     * @param int   $templateId
+     * @param array $scoping Map of branch_ids, division_ids, levelling_ids, position_ids
+     * @param int   $userId
+     * @return void
+     */
+    public function syncTemplateScoping(int $templateId, array $scoping, int $userId): void
+    {
+        $template = $this->templateModel->find($templateId);
+        if (! $template) {
+            throw new NotFoundException('Template tidak ditemukan.');
+        }
+
+        if ($template->isPublished() && $this->isTemplateInUse($templateId)) {
+            throw new BusinessException('Template berstatus PUBLISHED yang sudah digunakan dalam penilaian karyawan tidak dapat diubah target scope-nya. Buat versi baru terlebih dahulu.');
+        }
+
+        $db  = \Config\Database::connect();
+        $now = date('Y-m-d H:i:s');
+        $db->transBegin();
+
+        try {
+            foreach (self::SCOPE_TABLES as $key => $cfg) {
+                $db->table($cfg['table'])->where('md_appraisal_template_id', $templateId)->delete();
+                $rawIds = $scoping[$key] ?? [];
+                if ($key === 'levelling_ids' && empty($rawIds)) {
+                    $rawIds = $scoping['leveling_ids'] ?? [];
+                }
+                $ids = array_unique(array_filter(array_map('intval', (array) $rawIds)));
+                foreach ($ids as $scopeId) {
+                    $db->table($cfg['table'])->insert([
+                        'md_appraisal_template_id' => $templateId,
+                        $cfg['fk']                 => $scopeId,
+                        'isactive'                 => 'Y',
+                        'created_by'               => $userId,
+                        'updated_by'               => $userId,
+                        'created_at'               => $now,
+                        'updated_at'               => $now,
+                    ]);
+                }
+            }
+
+            if ($template->isPublished() && ($template->isactive ?? 'Y') === 'Y') {
+                $this->assertNoScopeConflict($template);
+            }
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                throw new DatabaseException('Gagal menyimpan target scoping template.');
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            throw $e;
+        }
+    }
+
+    /**
      * Guard against publishing/activating a template whose scope overlaps another active
      * PUBLISHED template (with a different template_code and same target_group) at the exact same specificity score.
      */
@@ -733,36 +795,53 @@ class AppraisalTemplateServices extends BaseServices
     }
 
     /**
-     * Compact sections & items into the zero-surplus schema_json contract
-     * aligned with pdf_staff.php and pdf_operator.php.
+     * Normalize and sanitize a direct schema_json payload (['sections' => [...]]):
+     * - Enforces canonical section names & default scales
+     * - Preserves existing unique section/item IDs and assigns new unique IDs only when missing
+     * - Auto-distributes SCORE bobot to sum to 100 when omitted
+     * - Trims text fields and omits empty optional keys (desc, indikator)
      */
-    public static function compactSchema(array $sections, string $targetGroup = 'PERMANENT'): array
+    public static function normalizeSchema(array $schema, string $targetGroup = 'PERMANENT'): array
     {
-        $compactSections = [];
-        $usedSecIds      = [];
-        $usedItemIds     = [];
-        $maxSecId        = 0;
-        $maxItemId       = 100;
+        $rawSections = (array) ($schema['sections'] ?? []);
 
-        foreach ($sections as $sec) {
-            $sid = (int) ($sec['md_appraisal_section_id'] ?? $sec['id'] ?? 0);
+        $secNameMap = [
+            'SCORE'              => 'PERFORMA',
+            'BOOLEAN'            => 'KOMPETENSI TAMBAHAN',
+            'WEIGHTED_CHECKLIST' => 'PENILAIAN KINERJA',
+            'SINGLE_CHECKLIST'   => 'PENILAIAN TAMBAHAN',
+        ];
+
+        $maxSecId  = 0;
+        $maxItemId = 100;
+        foreach ($rawSections as $sec) {
+            $sid = (int) ($sec['id'] ?? $sec['md_appraisal_section_id'] ?? 0);
             if ($sid > $maxSecId) {
                 $maxSecId = $sid;
             }
             foreach ((array) ($sec['items'] ?? []) as $it) {
-                $iid = (int) ($it['md_appraisal_template_item_id'] ?? $it['id'] ?? 0);
+                $iid = (int) ($it['id'] ?? $it['md_appraisal_template_item_id'] ?? 0);
                 if ($iid > $maxItemId) {
                     $maxItemId = $iid;
                 }
             }
         }
 
-        $nextSecId  = max(1, $maxSecId + 1);
-        $nextItemId = max(101, $maxItemId + 1);
+        $nextSecId   = max(1, $maxSecId + 1);
+        $nextItemId  = max(101, $maxItemId + 1);
+        $usedSecIds  = [];
+        $usedItemIds = [];
+        $sections    = [];
 
-        foreach ($sections as $sec) {
-            $secType = strtoupper((string) ($sec['section_type'] ?? 'SCORE'));
-            $secId   = (int) ($sec['md_appraisal_section_id'] ?? $sec['id'] ?? 0);
+        foreach ($rawSections as $sec) {
+            $rawItems = (array) ($sec['items'] ?? []);
+            if (empty($rawItems)) {
+                continue;
+            }
+
+            $secType = strtoupper(trim((string) ($sec['type'] ?? $sec['section_type'] ?? 'SCORE')));
+
+            $secId = (int) ($sec['id'] ?? $sec['md_appraisal_section_id'] ?? 0);
             if ($secId <= 0 || isset($usedSecIds[$secId])) {
                 while (isset($usedSecIds[$nextSecId])) {
                     $nextSecId++;
@@ -771,42 +850,19 @@ class AppraisalTemplateServices extends BaseServices
             }
             $usedSecIds[$secId] = true;
 
-            // Auto-distribute weights if scored items sum to 0
-            $rawItems = (array) ($sec['items'] ?? []);
-            $scoredIndices = [];
-            $sumWeights    = 0.0;
-            foreach ($rawItems as $iIdx => $it) {
-                $t = strtoupper((string) ($it['input_type'] ?? $secType));
-                if ($t === 'SCORE' || $t === 'WEIGHTED_CHECKLIST') {
-                    $scoredIndices[] = $iIdx;
-                    $sumWeights     += (float) ($it['weight'] ?? $it['bobot'] ?? 0);
-                }
+            // Compute auto-distributed weights if SCORE items have no explicit bobot
+            $itemCount  = count($rawItems);
+            $sumWeights = 0.0;
+            foreach ($rawItems as $it) {
+                $sumWeights += (float) ($it['bobot'] ?? $it['weight'] ?? 0);
             }
-            $autoWeight = null;
-            if (!empty($scoredIndices) && $sumWeights <= 0) {
-                $secWeight  = (float) ($sec['weight'] ?? 0);
-                $autoWeight = $secWeight > 0 ? round($secWeight / count($scoredIndices), 2) : 1.0;
-            }
+            $autoDistributeScore = ($secType === 'SCORE' && $sumWeights <= 0 && $itemCount > 0);
+            $equalScoreWeight    = $autoDistributeScore ? round(100.0 / $itemCount, 2) : 0.0;
+            $runningScoreWeight  = 0.0;
 
-            $compactItems = [];
-            $minScore     = null;
-            $maxScore     = null;
-
-            foreach ($rawItems as $iIdx => $it) {
-                $cfg = $it['config'] ?? [];
-                if (is_string($cfg)) {
-                    $cfg = json_decode($cfg, true) ?: [];
-                }
-                $cfg = (array) $cfg;
-
-                if ($minScore === null && isset($cfg['min_score'])) {
-                    $minScore = (int) $cfg['min_score'];
-                }
-                if ($maxScore === null && isset($cfg['max_score'])) {
-                    $maxScore = (int) $cfg['max_score'];
-                }
-
-                $itemId = (int) ($it['md_appraisal_template_item_id'] ?? $it['id'] ?? 0);
+            $items = [];
+            foreach (array_values($rawItems) as $idx => $it) {
+                $itemId = (int) ($it['id'] ?? $it['md_appraisal_template_item_id'] ?? 0);
                 if ($itemId <= 0 || isset($usedItemIds[$itemId])) {
                     while (isset($usedItemIds[$nextItemId])) {
                         $nextItemId++;
@@ -815,98 +871,113 @@ class AppraisalTemplateServices extends BaseServices
                 }
                 $usedItemIds[$itemId] = true;
 
-                $w = (float) ($it['weight'] ?? $it['bobot'] ?? 0);
-                if (($secType === 'SCORE' || $secType === 'WEIGHTED_CHECKLIST') && $w <= 0 && $autoWeight !== null) {
-                    $w = $autoWeight;
+                $rawIndikator = $it['indikator'] ?? [];
+                if (is_string($rawIndikator)) {
+                    $rawIndikator = json_decode($rawIndikator, true) ?: explode("\n", $rawIndikator);
                 }
-                $bobotVal = ($w == (int) $w) ? (int) $w : $w;
+                $indikator = is_array($rawIndikator)
+                    ? array_values(array_filter(array_map('trim', $rawIndikator), static fn($v) => $v !== ''))
+                    : [];
 
-                $actions = $it['indikator'] ?? $cfg['key_actions'] ?? [];
-                if (is_string($actions)) {
-                    $actions = json_decode($actions, true) ?: array_values(array_filter(array_map('trim', explode("\n", $actions))));
-                }
-                $actions = is_array($actions) ? array_values(array_filter(array_map('trim', $actions))) : [];
-
-                $desc = trim((string) ($it['desc'] ?? $it['description'] ?? $it['definition'] ?? $cfg['description'] ?? $cfg['definition'] ?? ''));
+                $desc = trim((string) ($it['desc'] ?? $it['description'] ?? ''));
 
                 if ($secType === 'SCORE') {
+                    if ($autoDistributeScore) {
+                        $w = ($idx === $itemCount - 1)
+                            ? round(100.0 - $runningScoreWeight, 2)
+                            : $equalScoreWeight;
+                        $runningScoreWeight += $w;
+                    } else {
+                        $w = (float) ($it['bobot'] ?? $it['weight'] ?? 0);
+                    }
                     $entry = [
                         'id'         => $itemId,
-                        'kompetensi' => trim((string) ($it['kompetensi'] ?? ($cfg['competency'] ?? ($it['title'] ?? '')))),
-                        'bobot'      => $bobotVal,
+                        'kompetensi' => trim((string) ($it['kompetensi'] ?? $it['title'] ?? '')),
+                        'bobot'      => ($w == (int) $w) ? (int) $w : $w,
                     ];
                     if ($desc !== '') {
                         $entry['desc'] = $desc;
                     }
-                    if (!empty($actions)) {
-                        $entry['indikator'] = $actions;
+                    if (!empty($indikator)) {
+                        $entry['indikator'] = $indikator;
                     }
-                    $compactItems[] = $entry;
+                    $items[] = $entry;
                 } elseif ($secType === 'BOOLEAN') {
                     $entry = [
                         'id'         => $itemId,
-                        'kompetensi' => trim((string) ($it['kompetensi'] ?? ($cfg['competency'] ?? ($it['title'] ?? '')))),
+                        'kompetensi' => trim((string) ($it['kompetensi'] ?? $it['title'] ?? '')),
                     ];
                     if ($desc !== '') {
                         $entry['desc'] = $desc;
                     }
-                    if (!empty($actions)) {
-                        $entry['indikator'] = $actions;
+                    if (!empty($indikator)) {
+                        $entry['indikator'] = $indikator;
                     }
-                    $compactItems[] = $entry;
+                    $items[] = $entry;
                 } elseif ($secType === 'WEIGHTED_CHECKLIST') {
+                    $w = (float) ($it['bobot'] ?? $it['weight'] ?? 1);
+                    if ($w <= 0) {
+                        $w = 1.0;
+                    }
                     $entry = [
                         'id'    => $itemId,
-                        'aspek' => trim((string) ($it['aspek'] ?? ($it['title'] ?? ($cfg['aspect'] ?? '')))),
-                        'bobot' => $bobotVal,
+                        'aspek' => trim((string) ($it['aspek'] ?? $it['title'] ?? '')),
+                        'bobot' => ($w == (int) $w) ? (int) $w : $w,
                     ];
                     if ($desc !== '') {
                         $entry['desc'] = $desc;
                     }
-                    $compactItems[] = $entry;
+                    $items[] = $entry;
                 } else {
                     // SINGLE_CHECKLIST
                     $entry = [
                         'id'        => $itemId,
-                        'parameter' => trim((string) ($it['parameter'] ?? ($it['title'] ?? ($cfg['competency'] ?? '')))),
+                        'parameter' => trim((string) ($it['parameter'] ?? $it['title'] ?? '')),
                     ];
-                    if (!empty($actions)) {
-                        $entry['indikator'] = $actions;
+                    if (!empty($indikator)) {
+                        $entry['indikator'] = $indikator;
                     }
-                    $compactItems[] = $entry;
+                    $items[] = $entry;
                 }
             }
 
-            $secNameMap = [
-                'SCORE'              => 'PERFORMA',
-                'BOOLEAN'            => 'KOMPETENSI TAMBAHAN',
-                'WEIGHTED_CHECKLIST' => 'PENILAIAN KINERJA',
-                'SINGLE_CHECKLIST'   => 'PENILAIAN TAMBAHAN',
-            ];
-            $secName = $secNameMap[$secType] ?? trim((string) ($sec['name'] ?? 'Section'));
-
             $secObj = [
                 'id'   => $secId,
-                'name' => $secName,
+                'name' => $secNameMap[$secType] ?? trim((string) ($sec['name'] ?? 'Section')),
                 'type' => $secType,
             ];
             if ($secType === 'SCORE') {
-                $secObj['scale'] = [$minScore ?? 0, $maxScore ?? 4];
+                $scale = is_array($sec['scale'] ?? null) && count($sec['scale']) >= 2
+                    ? [(int) $sec['scale'][0], (int) $sec['scale'][1]]
+                    : [0, 4];
+                $secObj['scale'] = $scale;
             } elseif ($secType === 'WEIGHTED_CHECKLIST') {
-                $secObj['scale'] = [$minScore ?? 1, $maxScore ?? 3];
+                $scale = is_array($sec['scale'] ?? null) && count($sec['scale']) >= 2
+                    ? [(int) $sec['scale'][0], (int) $sec['scale'][1]]
+                    : [1, 3];
+                $secObj['scale'] = $scale;
             }
-            $secObj['items'] = $compactItems;
+            $secObj['items'] = $items;
 
-            $compactSections[] = $secObj;
+            $sections[] = $secObj;
         }
 
-        return ['sections' => $compactSections];
+        return ['sections' => $sections];
     }
 
     /**
+     * @deprecated Use normalizeSchema(['sections' => $sections], $targetGroup) instead.
+     */
+    public static function compactSchema(array $sections, string $targetGroup = 'PERMANENT'): array
+    {
+        return self::normalizeSchema(['sections' => $sections], $targetGroup);
+    }
+
+    /**
+     * Read-only adapter for Evaluation / Scoring / PDF consumers:
      * Expand compact schema_json into the legacy {template, sections, items} shape
      * consumed by AppraisalScoringServices, AppraisalEvaluation, and PDF/filling views.
-     * Returns legacy snapshots unchanged for full backward compatibility.
+     * Template CRUD (show/save) does NOT use this method and operates on schema_json directly.
      */
     public static function expandSchema(array $data, ?AppraisalTemplate $template = null): array
     {

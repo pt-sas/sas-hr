@@ -479,9 +479,9 @@ class AppraisalEvaluation extends BaseController
                     // Avatar Initials
                     $empName  = esc(mb_strtoupper($value['employee_name'] ?? '-', 'UTF-8'));
                     $nik      = esc($value['nik'] ?? '-');
-                    $level    = esc($value['level_name'] ?? '');
-                    $divName  = esc($value['division_name'] ?? '-');
-                    $posName  = esc($value['position_name'] ?? '-');
+                    $level    = esc(mb_strtoupper($value['level_name'] ?? '', 'UTF-8'));
+                    $divName  = esc(mb_strtoupper($value['division_name'] ?? '-', 'UTF-8'));
+                    $posName  = esc(mb_strtoupper($value['position_name'] ?? '-', 'UTF-8'));
                     $cycTitle = esc($value['cycle_title'] ?? '-');
 
                     $isDelegatedRow = (! empty($delegatedIds) && in_array((int) $value['md_employee_id'], $delegatedIds, true) && (int) $value['md_employee_id'] !== $empId);
@@ -490,7 +490,7 @@ class AppraisalEvaluation extends BaseController
                     $karyawanCol = '<span class="font-weight-bold text-dark" title="' . $nik . '">' . $empName . '</span>' . $delegatedBadge;
                     $posisiCol   = '<span class="text-dark">' . $posName . '</span>';
                     $levelCol    = '<span class="text-dark">' . ($level ?: '-') . '</span>';
-                    $cabangCol   = '<span class="text-dark">' . esc($value['branch_name'] ?: '-') . '</span>';
+                    $cabangCol   = '<span class="text-dark">' . esc(mb_strtoupper($value['branch_name'] ?: '-', 'UTF-8')) . '</span>';
                     $divisiCol   = '<span class="text-dark">' . $divName . '</span>';
 
                     $row = [];
