@@ -7,44 +7,13 @@
     if ($displayMode === 'compare') {
         $scoreSections = $scoreSections ?? [];
     } else {
-        $sections = $template_snapshot['sections'] ?? [];
-        $items    = $template_snapshot['items'] ?? [];
-
-        $itemsBySection = [];
-        foreach ($items as $item) {
-            $secId = (int) ($item['md_appraisal_section_id'] ?? 0);
-            $itemsBySection[$secId][] = $item;
-        }
-
-        $scoreSections = [];
-        foreach ($sections as $sec) {
-            if (strtoupper($sec['section_type'] ?? 'SCORE') === 'SCORE') {
-                $scoreSections[] = $sec;
-            }
-        }
-
-        if (empty($scoreSections) && ! empty($sections)) {
-            foreach ($sections as $sec) {
-                $secId    = (int) $sec['md_appraisal_section_id'];
-                $secItems = $itemsBySection[$secId] ?? [];
-                $hasScore = false;
-                $hasBool  = false;
-                foreach ($secItems as $si) {
-                    $it = strtoupper($si['input_type'] ?? '');
-                    if ($it === 'SCORE') $hasScore = true;
-                    if ($it === 'BOOLEAN') $hasBool = true;
-                }
-                if (! ($hasBool && ! $hasScore)) {
-                    $scoreSections[] = $sec;
-                }
-            }
-        }
-
+        $sections      = $template_snapshot['sections'] ?? [];
         $allScoreItems = [];
-        foreach ($scoreSections as $sSec) {
-            $sId = (int) $sSec['md_appraisal_section_id'];
-            foreach ($itemsBySection[$sId] ?? [] as $it) {
-                $allScoreItems[] = $it;
+        foreach ($sections as $sec) {
+            if (strtoupper((string) ($sec['type'] ?? 'SCORE')) === 'SCORE') {
+                foreach ($sec['items'] ?? [] as $it) {
+                    $allScoreItems[] = $it;
+                }
             }
         }
 
@@ -371,12 +340,11 @@
                 <?php if (! empty($allScoreItems)): ?>
                     <?php foreach ($allScoreItems as $cIdx => $item): ?>
                         <?php
-                            $itemId      = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id']);
-                            $cfg         = (array) ($item['config'] ?? []);
-                            $compTitle   = ! empty($cfg['competency']) ? $cfg['competency'] : (! empty($item['title']) ? $item['title'] : ('Kompetensi ' . ($cIdx + 1)));
-                            $definition  = ! empty($item['description']) ? $item['description'] : (! empty($cfg['definition']) ? $cfg['definition'] : '-');
-                            $actions     = appraisal_parse_actions($cfg['key_actions'] ?? null);
-                            $itemWeight  = (float) ($item['weight'] ?? 1.0);
+                            $itemId      = (int) ($item['id'] ?? 0);
+                            $compTitle   = ! empty($item['kompetensi']) ? $item['kompetensi'] : ('Kompetensi ' . ($cIdx + 1));
+                            $definition  = ! empty($item['desc']) ? $item['desc'] : '-';
+                            $actions     = appraisal_parse_actions($item['indikator'] ?? null);
+                            $itemWeight  = (float) ($item['bobot'] ?? 1.0);
 
                             $resp          = $responses_by_item_id[$itemId] ?? null;
                             $activePayload = appraisal_resolve_active_payload($resp, $displayMode, $userMode);
@@ -466,7 +434,6 @@
                                                             <?= ! $canEditScores ? 'disabled' : '' ?>>
                                                         <input type="hidden"
                                                             class="action-score-hidden"
-                                                            name="action_scores[<?= $itemId ?>][<?= $aIdx ?>]"
                                                             id="action_score_hidden_<?= $itemId ?>_<?= $aIdx ?>"
                                                             value="<?= number_format($actionScore, 2, '.', '') ?>">
                                                         <div class="ap-ticks" aria-hidden="true">
@@ -542,7 +509,6 @@
                                                         <?= ! $canEditScores ? 'disabled' : '' ?>>
                                                     <input type="hidden"
                                                         class="action-score-hidden"
-                                                        name="action_scores[<?= $itemId ?>][0]"
                                                         id="action_score_hidden_<?= $itemId ?>_0"
                                                         value="<?= number_format($actionScore, 2, '.', '') ?>">
                                                     <div class="ap-ticks" aria-hidden="true">

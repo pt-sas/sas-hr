@@ -175,7 +175,7 @@ class AppraisalEvaluation extends BaseController
             $countEvaluator = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
                                           ->where('snapshot_evaluator_id', $empId)
                                           ->where('isactive', 'Y')
-                                          ->where('status', M_Appraisal::STATUS_DRAFT_EVALUATOR)
+                                          ->where('status', M_Appraisal::STATUS_PENILAIAN)
                                           ->countAllResults();
 
             $countReviewer = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
@@ -197,7 +197,7 @@ class AppraisalEvaluation extends BaseController
         if (! empty($empIdsForAck)) {
             $countEmpHistory = $this->model->whereIn('md_employee_id', $empIdsForAck)
                                            ->where('isactive', 'Y')
-                                           ->where('status', M_Appraisal::STATUS_FINALIZED)
+                                           ->where('status', M_Appraisal::STATUS_FINAL)
                                            ->countAllResults();
 
             $countEmpActive = 0;
@@ -205,7 +205,7 @@ class AppraisalEvaluation extends BaseController
                 $countEmpActive = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
                                               ->whereIn('md_employee_id', $empIdsForAck)
                                               ->where('isactive', 'Y')
-                                              ->where('status', M_Appraisal::STATUS_PENDING_ACK)
+                                              ->where('status', M_Appraisal::STATUS_SUBMIT_REVIEW)
                                               ->countAllResults();
             }
 
@@ -216,12 +216,12 @@ class AppraisalEvaluation extends BaseController
         $countHistory = 0;
         if ($isAdmin) {
             $countHistory = $this->model->where('isactive', 'Y')
-                                        ->where('status', M_Appraisal::STATUS_FINALIZED)
+                                        ->where('status', M_Appraisal::STATUS_FINAL)
                                         ->countAllResults();
         } elseif (! empty($empIdsForAck)) {
             $countHistory = $this->model->whereIn('md_employee_id', $empIdsForAck)
                                         ->where('isactive', 'Y')
-                                        ->where('status', M_Appraisal::STATUS_FINALIZED)
+                                        ->where('status', M_Appraisal::STATUS_FINAL)
                                         ->countAllResults();
         }
 
@@ -371,7 +371,7 @@ class AppraisalEvaluation extends BaseController
                             $builder->where('1 = 0');
                         }
                     }
-                    $builder->where("{$table}.status", M_Appraisal::STATUS_FINALIZED);
+                    $builder->where("{$table}.status", M_Appraisal::STATUS_FINAL);
                 } elseif ($empId > 0 && (! $isAdmin || $roleTab !== 'ALL')) {
                     if (! $isAdmin) {
                         $empRow = $this->db->table('md_employee e')
@@ -416,15 +416,15 @@ class AppraisalEvaluation extends BaseController
 
                         if ($activeCycleId > 0 && ($isAdmin || $activeCycleStage >= 4)) {
                             $builder->groupStart()
-                                ->where("{$table}.status", M_Appraisal::STATUS_FINALIZED)
+                                ->where("{$table}.status", M_Appraisal::STATUS_FINAL)
                                 ->orGroupStart()
                                     ->where("{$table}.md_appraisal_cycle_id", $activeCycleId)
-                                    ->where("{$table}.status", M_Appraisal::STATUS_PENDING_ACK)
+                                    ->where("{$table}.status", M_Appraisal::STATUS_SUBMIT_REVIEW)
                                 ->groupEnd()
                             ->groupEnd();
                         } else {
                             // Before READING phase (Stage < 4) or no active cycle: show only finalized history
-                            $builder->where("{$table}.status", M_Appraisal::STATUS_FINALIZED);
+                            $builder->where("{$table}.status", M_Appraisal::STATUS_FINAL);
                         }
                     } elseif ($roleTab === 'EVALUATOR') {
                         $builder->where("{$table}.snapshot_evaluator_id", $empId);
@@ -536,35 +536,35 @@ class AppraisalEvaluation extends BaseController
 
         if ($roleTab === 'EVALUATOR') {
             $case = "CASE {$col} "
-                . "WHEN '" . M_Appraisal::STATUS_DRAFT_EVALUATOR . "' THEN 1 "
+                . "WHEN '" . M_Appraisal::STATUS_PENILAIAN . "' THEN 1 "
                 . "WHEN '" . M_Appraisal::STATUS_REVIEW . "' THEN 2 "
-                . "WHEN '" . M_Appraisal::STATUS_SUBMITTED_EVALUATOR . "' THEN 2 "
-                . "WHEN '" . M_Appraisal::STATUS_PENDING_ACK . "' THEN 3 "
-                . "WHEN '" . M_Appraisal::STATUS_FINALIZED . "' THEN 4 "
+                . "WHEN '" . M_Appraisal::STATUS_SUBMIT_PENILAIAN . "' THEN 2 "
+                . "WHEN '" . M_Appraisal::STATUS_SUBMIT_REVIEW . "' THEN 3 "
+                . "WHEN '" . M_Appraisal::STATUS_FINAL . "' THEN 4 "
                 . "ELSE 5 END";
             $builder->orderBy($case, 'ASC', false);
         } elseif ($roleTab === 'REVIEWER') {
             $case = "CASE {$col} "
                 . "WHEN '" . M_Appraisal::STATUS_REVIEW . "' THEN 1 "
-                . "WHEN '" . M_Appraisal::STATUS_DRAFT_EVALUATOR . "' THEN 2 "
-                . "WHEN '" . M_Appraisal::STATUS_SUBMITTED_EVALUATOR . "' THEN 2 "
-                . "WHEN '" . M_Appraisal::STATUS_PENDING_ACK . "' THEN 3 "
-                . "WHEN '" . M_Appraisal::STATUS_FINALIZED . "' THEN 4 "
+                . "WHEN '" . M_Appraisal::STATUS_PENILAIAN . "' THEN 2 "
+                . "WHEN '" . M_Appraisal::STATUS_SUBMIT_PENILAIAN . "' THEN 2 "
+                . "WHEN '" . M_Appraisal::STATUS_SUBMIT_REVIEW . "' THEN 3 "
+                . "WHEN '" . M_Appraisal::STATUS_FINAL . "' THEN 4 "
                 . "ELSE 5 END";
             $builder->orderBy($case, 'ASC', false);
         } elseif ($roleTab === 'EMPLOYEE') {
             $case = "CASE {$col} "
-                . "WHEN '" . M_Appraisal::STATUS_PENDING_ACK . "' THEN 1 "
-                . "WHEN '" . M_Appraisal::STATUS_FINALIZED . "' THEN 2 "
+                . "WHEN '" . M_Appraisal::STATUS_SUBMIT_REVIEW . "' THEN 1 "
+                . "WHEN '" . M_Appraisal::STATUS_FINAL . "' THEN 2 "
                 . "ELSE 3 END";
             $builder->orderBy($case, 'ASC', false);
         } elseif ($roleTab === 'ALL') {
             $case = "CASE {$col} "
-                . "WHEN '" . M_Appraisal::STATUS_DRAFT_EVALUATOR . "' THEN 1 "
+                . "WHEN '" . M_Appraisal::STATUS_PENILAIAN . "' THEN 1 "
                 . "WHEN '" . M_Appraisal::STATUS_REVIEW . "' THEN 2 "
-                . "WHEN '" . M_Appraisal::STATUS_PENDING_ACK . "' THEN 3 "
-                . "WHEN '" . M_Appraisal::STATUS_SUBMITTED_EVALUATOR . "' THEN 4 "
-                . "WHEN '" . M_Appraisal::STATUS_FINALIZED . "' THEN 5 "
+                . "WHEN '" . M_Appraisal::STATUS_SUBMIT_REVIEW . "' THEN 3 "
+                . "WHEN '" . M_Appraisal::STATUS_SUBMIT_PENILAIAN . "' THEN 4 "
+                . "WHEN '" . M_Appraisal::STATUS_FINAL . "' THEN 5 "
                 . "ELSE 6 END";
             $builder->orderBy($case, 'ASC', false);
         }
@@ -607,7 +607,7 @@ class AppraisalEvaluation extends BaseController
             return redirect()->to(base_url('penilaian'))->with('error', 'Form penilaian tidak ditemukan.');
         }
 
-        if ($appraisal->status === M_Appraisal::STATUS_FINALIZED) {
+        if ($appraisal->status === M_Appraisal::STATUS_FINAL) {
             return redirect()->to(base_url('penilaian/complete/' . $id));
         }
 
@@ -631,13 +631,13 @@ class AppraisalEvaluation extends BaseController
             if ($stage < 4) {
                 return redirect()->to(base_url('sas/penilaian'))->with('error', 'Form penilaian belum dapat diakses sebelum tahap pembacaan karyawan dimulai.');
             }
-            if (! in_array($appraisal->status, [M_Appraisal::STATUS_PENDING_ACK, M_Appraisal::STATUS_FINALIZED], true)) {
+            if (! in_array($appraisal->status, [M_Appraisal::STATUS_SUBMIT_REVIEW, M_Appraisal::STATUS_FINAL], true)) {
                 return redirect()->to(base_url('sas/penilaian'))->with('error', 'Penilaian kinerja belum siap untuk dibaca.');
             }
         }
 
         // 2. Resolve immutable template schema via md_appraisal_template_id
-        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
+        $snapshot = AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal);
 
         // 3. Load pre-seeded or existing responses
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
@@ -654,23 +654,23 @@ class AppraisalEvaluation extends BaseController
         $cycleStage = $this->resolveCycleStage($cycle);
 
         if ($cycleStage < 6) {
-            if ($empId === (int) $appraisal->snapshot_evaluator_id && $appraisal->status === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+            if ($empId === (int) $appraisal->snapshot_evaluator_id && $appraisal->status === M_Appraisal::STATUS_PENILAIAN) {
                 $mode = 'EVALUATOR';
             } elseif ($empId === (int) $appraisal->snapshot_reviewer_id && $appraisal->status === M_Appraisal::STATUS_REVIEW) {
                 $mode = 'REVIEWER';
             } elseif ($isAdmin) {
                 // If HR is acting as the direct reviewed employee or has selected EMPLOYEE mode
-                if ($empId === (int) $appraisal->md_employee_id && $appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+                if ($empId === (int) $appraisal->md_employee_id && $appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                     $mode = 'EMPLOYEE';
-                } elseif ($appraisal->status === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+                } elseif ($appraisal->status === M_Appraisal::STATUS_PENILAIAN) {
                     $mode = 'EVALUATOR';
                 } elseif ($appraisal->status === M_Appraisal::STATUS_REVIEW) {
                     $mode = 'REVIEWER';
-                } elseif ($appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+                } elseif ($appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                     // Intervensi HR is after pembacaan (Stage 5)
                     $mode = ($cycleStage === 5) ? 'HR' : 'EMPLOYEE';
                 }
-            } elseif (($empId === (int) $appraisal->md_employee_id || $isDuta) && $appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+            } elseif (($empId === (int) $appraisal->md_employee_id || $isDuta) && $appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                 $mode = 'EMPLOYEE';
             }
         }
@@ -724,12 +724,12 @@ class AppraisalEvaluation extends BaseController
         // Guard: reviewed employee or their Duta cannot view form data before READING phase
         if (($empId === (int) $appraisal->md_employee_id || $isDuta) && ! $isAdmin) {
             $stage = $this->resolveCycleStage($cycle);
-            if ($stage < 4 || ! in_array($appraisal->status, [M_Appraisal::STATUS_PENDING_ACK, M_Appraisal::STATUS_FINALIZED], true)) {
+            if ($stage < 4 || ! in_array($appraisal->status, [M_Appraisal::STATUS_SUBMIT_REVIEW, M_Appraisal::STATUS_FINAL], true)) {
                 return null;
             }
         }
 
-        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
+        $snapshot = AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
                                        ->where('isactive', 'Y')
@@ -747,22 +747,22 @@ class AppraisalEvaluation extends BaseController
 
             // Once the cycle reaches Stage 6 (Finalisasi), all evaluations are locked (read-only for everyone)
             if ($cycleStage < 6) {
-                if ($empId === (int) $appraisal->snapshot_evaluator_id && $appraisal->status === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+                if ($empId === (int) $appraisal->snapshot_evaluator_id && $appraisal->status === M_Appraisal::STATUS_PENILAIAN) {
                     $mode = 'EVALUATOR';
                 } elseif ($empId === (int) $appraisal->snapshot_reviewer_id && $appraisal->status === M_Appraisal::STATUS_REVIEW) {
                     $mode = 'REVIEWER';
                 } elseif ($isAdmin) {
-                    if ($empId === (int) $appraisal->md_employee_id && $appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+                    if ($empId === (int) $appraisal->md_employee_id && $appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                         $mode = 'EMPLOYEE';
-                    } elseif ($appraisal->status === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+                    } elseif ($appraisal->status === M_Appraisal::STATUS_PENILAIAN) {
                         $mode = 'EVALUATOR';
                     } elseif ($appraisal->status === M_Appraisal::STATUS_REVIEW) {
                         $mode = 'REVIEWER';
-                    } elseif ($appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+                    } elseif ($appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                         // Intervensi HR is after pembacaan (Stage 5)
                         $mode = ($cycleStage === 5) ? 'HR' : 'EMPLOYEE';
                     }
-                } elseif (($empId === (int) $appraisal->md_employee_id || $isDuta) && $appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+                } elseif (($empId === (int) $appraisal->md_employee_id || $isDuta) && $appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                     $mode = 'EMPLOYEE';
                 }
             }
@@ -838,7 +838,7 @@ class AppraisalEvaluation extends BaseController
             }
         }
 
-        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
+        $snapshot = AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
                                        ->where('isactive', 'Y')
@@ -910,13 +910,6 @@ class AppraisalEvaluation extends BaseController
         helper('appraisal_view');
 
         $sections = $snapshot['sections'] ?? [];
-        $items    = $snapshot['items'] ?? [];
-
-        $itemsBySection = [];
-        foreach ($items as $item) {
-            $secId = (int) ($item['md_appraisal_section_id'] ?? 0);
-            $itemsBySection[$secId][] = $item;
-        }
 
         $isReviewerReviewed = ! empty($appraisal->reviewer_reviewed_at) || ! empty($appraisal->reviewer_comment);
         $isHrIntervened     = false;
@@ -935,110 +928,110 @@ class AppraisalEvaluation extends BaseController
             $weightedItems = [];
             $singleItems   = [];
 
-            foreach ($items as $idx => $item) {
-                $itemId    = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id'] ?? 0);
-                $weight    = (float) ($item['weight'] ?? 1.0);
-                $cfg       = (array) ($item['config'] ?? []);
-                $inputType = strtoupper($item['input_type'] ?? 'SCORE');
-                $title     = ! empty($item['title']) ? $item['title'] : ($cfg['aspect'] ?? ('Butir ' . ($idx + 1)));
+            foreach ($sections as $sec) {
+                $inputType = strtoupper((string) ($sec['type'] ?? 'SCORE'));
+                foreach ($sec['items'] ?? [] as $idx => $item) {
+                    $itemId = (int) ($item['id'] ?? 0);
+                    $title  = (string) ($item['aspek'] ?? $item['parameter'] ?? $item['kompetensi'] ?? ('Butir ' . ($idx + 1)));
 
-                $resp = $responsesByItemId[$itemId] ?? null;
+                    $resp = $responsesByItemId[$itemId] ?? null;
 
-                $evalPayload = ($resp && ! empty($resp->evaluator_response))
-                    ? (is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response)
-                    : [];
-                $reviewerPayload = ($resp && ! empty($resp->reviewer_response))
-                    ? (is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response)
-                    : [];
-                $hrPayload = ($resp && ! empty($resp->hr_response))
-                    ? (is_string($resp->hr_response) ? json_decode($resp->hr_response, true) : $resp->hr_response)
-                    : [];
+                    $evalPayload = ($resp && ! empty($resp->evaluator_response))
+                        ? (is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response)
+                        : [];
+                    $reviewerPayload = ($resp && ! empty($resp->reviewer_response))
+                        ? (is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response)
+                        : [];
+                    $hrPayload = ($resp && ! empty($resp->hr_response))
+                        ? (is_string($resp->hr_response) ? json_decode($resp->hr_response, true) : $resp->hr_response)
+                        : [];
 
-                if ($inputType === 'WEIGHTED_CHECKLIST') {
-                    $bobot = (float) ($item['weight'] ?? $cfg['bobot'] ?? 1.0);
-                    if ($bobot <= 0) $bobot = 1.0;
+                    if ($inputType === 'WEIGHTED_CHECKLIST') {
+                        $bobot = (float) ($item['bobot'] ?? 1.0);
+                        if ($bobot <= 0) $bobot = 1.0;
 
-                    $evalScore = null;
-                    if (isset($evalPayload['score']) && $evalPayload['score'] !== '') {
-                        $evalScore = (float) $evalPayload['score'];
-                    } elseif ($resp && $resp->score !== null) {
-                        $evalScore = (float) $resp->score;
-                    }
-
-                    $reviewerScore = null;
-                    if ($isReviewerReviewed) {
-                        if (isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
-                            $reviewerScore = (float) $reviewerPayload['score'];
-                        } elseif ($evalScore !== null) {
-                            $reviewerScore = $evalScore;
+                        $evalScore = null;
+                        if (isset($evalPayload['score']) && $evalPayload['score'] !== '') {
+                            $evalScore = (float) $evalPayload['score'];
+                        } elseif ($resp && $resp->score !== null) {
+                            $evalScore = (float) $resp->score;
                         }
-                    }
 
-                    $hrScore = null;
-                    if ($isHrIntervened) {
-                        if (isset($hrPayload['score']) && $hrPayload['score'] !== '') {
-                            $hrScore = (float) $hrPayload['score'];
-                        } elseif ($reviewerScore !== null) {
-                            $hrScore = $reviewerScore;
-                        } elseif ($evalScore !== null) {
-                            $hrScore = $evalScore;
+                        $reviewerScore = null;
+                        if ($isReviewerReviewed) {
+                            if (isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
+                                $reviewerScore = (float) $reviewerPayload['score'];
+                            } elseif ($evalScore !== null) {
+                                $reviewerScore = $evalScore;
+                            }
                         }
-                    }
 
-                    $weightedItems[] = [
-                        'item_id'        => $itemId,
-                        'title'          => $title,
-                        'bobot'          => $bobot,
-                        'eval_score'     => $evalScore,
-                        'eval_nilai'     => $evalScore !== null ? ($bobot * $evalScore) : null,
-                        'reviewer_score' => $reviewerScore,
-                        'reviewer_nilai' => $reviewerScore !== null ? ($bobot * $reviewerScore) : null,
-                        'hr_score'       => $hrScore,
-                        'hr_nilai'       => $hrScore !== null ? ($bobot * $hrScore) : null,
-                    ];
-                } elseif ($inputType === 'SINGLE_CHECKLIST') {
-                    $evalChecked = false;
-                    if (isset($evalPayload['boolean_value'])) {
-                        $evalChecked = in_array(strtoupper((string) $evalPayload['boolean_value']), ['Y', '1', 'TRUE'], true);
-                    } elseif (! empty($evalPayload['checked_actions'])) {
-                        $evalChecked = true;
-                    }
-
-                    $reviewerChecked = false;
-                    if ($isReviewerReviewed) {
-                        if (isset($reviewerPayload['boolean_value'])) {
-                            $reviewerChecked = in_array(strtoupper((string) $reviewerPayload['boolean_value']), ['Y', '1', 'TRUE'], true);
-                        } elseif (! empty($reviewerPayload['checked_actions'])) {
-                            $reviewerChecked = true;
-                        } else {
-                            $reviewerChecked = $evalChecked;
+                        $hrScore = null;
+                        if ($isHrIntervened) {
+                            if (isset($hrPayload['score']) && $hrPayload['score'] !== '') {
+                                $hrScore = (float) $hrPayload['score'];
+                            } elseif ($reviewerScore !== null) {
+                                $hrScore = $reviewerScore;
+                            } elseif ($evalScore !== null) {
+                                $hrScore = $evalScore;
+                            }
                         }
-                    }
 
-                    $hrChecked = false;
-                    if ($isHrIntervened) {
-                        if (isset($hrPayload['boolean_value'])) {
-                            $hrChecked = in_array(strtoupper((string) $hrPayload['boolean_value']), ['Y', '1', 'TRUE'], true);
-                        } elseif (! empty($hrPayload['checked_actions'])) {
-                            $hrChecked = true;
-                        } else {
-                            $hrChecked = $isReviewerReviewed ? $reviewerChecked : $evalChecked;
+                        $weightedItems[] = [
+                            'item_id'        => $itemId,
+                            'title'          => $title,
+                            'bobot'          => $bobot,
+                            'eval_score'     => $evalScore,
+                            'eval_nilai'     => $evalScore !== null ? ($bobot * $evalScore) : null,
+                            'reviewer_score' => $reviewerScore,
+                            'reviewer_nilai' => $reviewerScore !== null ? ($bobot * $reviewerScore) : null,
+                            'hr_score'       => $hrScore,
+                            'hr_nilai'       => $hrScore !== null ? ($bobot * $hrScore) : null,
+                        ];
+                    } elseif ($inputType === 'SINGLE_CHECKLIST') {
+                        $evalChecked = false;
+                        if (isset($evalPayload['boolean_value'])) {
+                            $evalChecked = in_array(strtoupper((string) $evalPayload['boolean_value']), ['Y', '1', 'TRUE'], true);
+                        } elseif (! empty($evalPayload['checked_actions'])) {
+                            $evalChecked = true;
                         }
+
+                        $reviewerChecked = false;
+                        if ($isReviewerReviewed) {
+                            if (isset($reviewerPayload['boolean_value'])) {
+                                $reviewerChecked = in_array(strtoupper((string) $reviewerPayload['boolean_value']), ['Y', '1', 'TRUE'], true);
+                            } elseif (! empty($reviewerPayload['checked_actions'])) {
+                                $reviewerChecked = true;
+                            } else {
+                                $reviewerChecked = $evalChecked;
+                            }
+                        }
+
+                        $hrChecked = false;
+                        if ($isHrIntervened) {
+                            if (isset($hrPayload['boolean_value'])) {
+                                $hrChecked = in_array(strtoupper((string) $hrPayload['boolean_value']), ['Y', '1', 'TRUE'], true);
+                            } elseif (! empty($hrPayload['checked_actions'])) {
+                                $hrChecked = true;
+                            } else {
+                                $hrChecked = $isReviewerReviewed ? $reviewerChecked : $evalChecked;
+                            }
+                        }
+
+                        $isOther = (stripos(trim($title), 'lainnya') === 0 || stripos(trim($title), 'lain-lain') === 0);
+
+                        $singleItems[] = [
+                            'item_id'             => $itemId,
+                            'title'               => $title,
+                            'is_other'            => $isOther,
+                            'eval_checked'        => $evalChecked,
+                            'eval_other_text'     => $evalPayload['other_text'] ?? '',
+                            'reviewer_checked'    => $reviewerChecked,
+                            'reviewer_other_text' => $reviewerPayload['other_text'] ?? ($evalPayload['other_text'] ?? ''),
+                            'hr_checked'          => $hrChecked,
+                            'hr_other_text'       => $hrPayload['other_text'] ?? ($reviewerPayload['other_text'] ?? ($evalPayload['other_text'] ?? '')),
+                        ];
                     }
-
-                    $isOther = (stripos(trim($title), 'lainnya') === 0 || stripos(trim($title), 'lain-lain') === 0);
-
-                    $singleItems[] = [
-                        'item_id'             => $itemId,
-                        'title'               => $title,
-                        'is_other'            => $isOther,
-                        'eval_checked'        => $evalChecked,
-                        'eval_other_text'     => $evalPayload['other_text'] ?? '',
-                        'reviewer_checked'    => $reviewerChecked,
-                        'reviewer_other_text' => $reviewerPayload['other_text'] ?? ($evalPayload['other_text'] ?? ''),
-                        'hr_checked'          => $hrChecked,
-                        'hr_other_text'       => $hrPayload['other_text'] ?? ($reviewerPayload['other_text'] ?? ($evalPayload['other_text'] ?? '')),
-                    ];
                 }
             }
 
@@ -1072,23 +1065,22 @@ class AppraisalEvaluation extends BaseController
         $hrTotalWeight              = 0.0;
         $hasOverride                = false;
 
-        foreach ($sections as $sec) {
-            $secId    = (int) $sec['md_appraisal_section_id'];
-            $secType  = strtoupper($sec['section_type'] ?? 'SCORE');
-            $secItems = $itemsBySection[$secId] ?? [];
+        foreach ($sections as $sIdx => $sec) {
+            $secId    = (int) ($sec['id'] ?? ($sIdx + 1));
+            $secType  = strtoupper((string) ($sec['type'] ?? 'SCORE'));
+            $secItems = (array) ($sec['items'] ?? []);
             if (empty($secItems)) continue;
 
             $processedItems = [];
 
             foreach ($secItems as $itIdx => $item) {
-                $itemId    = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id'] ?? 0);
-                $weight    = (float) ($item['weight'] ?? 1.0);
-                $cfg       = (array) ($item['config'] ?? []);
-                $inputType = strtoupper($item['input_type'] ?? 'SCORE');
+                $itemId    = (int) ($item['id'] ?? 0);
+                $weight    = (float) ($item['bobot'] ?? 1.0);
+                $inputType = $secType;
 
-                $compTitle  = !empty($cfg['competency']) ? $cfg['competency'] : (!empty($item['title']) ? $item['title'] : ('Kompetensi ' . ($itIdx + 1)));
-                $definition = !empty($item['description']) ? $item['description'] : (!empty($cfg['definition']) ? $cfg['definition'] : '-');
-                $actions    = appraisal_parse_actions($cfg['key_actions'] ?? null);
+                $compTitle  = !empty($item['kompetensi']) ? $item['kompetensi'] : ('Kompetensi ' . ($itIdx + 1));
+                $definition = !empty($item['desc']) ? $item['desc'] : '-';
+                $actions    = appraisal_parse_actions($item['indikator'] ?? null);
 
                 $resp = $responsesByItemId[$itemId] ?? null;
 
@@ -1321,7 +1313,7 @@ class AppraisalEvaluation extends BaseController
 
             $comparisonSections[] = [
                 'section_id'   => $secId,
-                'title'        => $sec['title'] ?? 'Section',
+                'title'        => $sec['name'] ?? 'Section',
                 'section_type' => $secType,
                 'items'        => $processedItems,
             ];
@@ -1415,7 +1407,7 @@ class AppraisalEvaluation extends BaseController
         if ($empId === (int) $appraisal->md_employee_id && ! $isAdmin) {
             $cycle = $this->cycleModel->find($appraisal->md_appraisal_cycle_id);
             $stage = $this->resolveCycleStage($cycle);
-            if ($stage < 4 || ! in_array($appraisal->status, [M_Appraisal::STATUS_PENDING_ACK, M_Appraisal::STATUS_FINALIZED], true)) {
+            if ($stage < 4 || ! in_array($appraisal->status, [M_Appraisal::STATUS_SUBMIT_REVIEW, M_Appraisal::STATUS_FINAL], true)) {
                 return redirect()->to(base_url('sas/penilaian'))->with('error', 'Laporan penilaian belum dapat diunduh sebelum tahap pembacaan karyawan dimulai.');
             }
         }
@@ -1442,7 +1434,7 @@ class AppraisalEvaluation extends BaseController
 
         $cycle = $this->cycleModel->find($appraisal->md_appraisal_cycle_id);
 
-        $snapshot = AppraisalTemplateServices::resolveExpandedSchemaForAppraisal($appraisal);
+        $snapshot = AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', $id)
             ->where('isactive', 'Y')
@@ -1454,26 +1446,9 @@ class AppraisalEvaluation extends BaseController
         }
 
         // Detect if report is for Operator level or Checklist-based template
+        helper('appraisal_view');
         $levelName  = strtoupper(trim($employee['level_name'] ?? ''));
-        $isOperator = ($levelName === 'OPERATOR');
-        if (! $isOperator) {
-            foreach ($snapshot['sections'] ?? [] as $s) {
-                $st = strtoupper($s['section_type'] ?? '');
-                if ($st === 'WEIGHTED_CHECKLIST' || $st === 'SINGLE_CHECKLIST') {
-                    $isOperator = true;
-                    break;
-                }
-            }
-        }
-        if (! $isOperator) {
-            foreach ($snapshot['items'] ?? [] as $it) {
-                $itType = strtoupper($it['input_type'] ?? '');
-                if ($itType === 'WEIGHTED_CHECKLIST' || $itType === 'SINGLE_CHECKLIST') {
-                    $isOperator = true;
-                    break;
-                }
-            }
-        }
+        $isOperator = ($levelName === 'OPERATOR') || appraisal_is_operator($snapshot);
 
         $finalScoreVal = (float) ($appraisal->final_score ?? 0);
         $rawRating     = !empty($appraisal->rating) ? $appraisal->rating : 'Baik';
@@ -1614,7 +1589,7 @@ class AppraisalEvaluation extends BaseController
             return $this->response->setJSON(message('error', false, 'Form penilaian tidak ditemukan.'));
         }
 
-        if ($appraisal->status === M_Appraisal::STATUS_FINALIZED) {
+        if ($appraisal->status === M_Appraisal::STATUS_FINAL) {
             return $this->response->setJSON(message('error', false, 'Form penilaian sudah berstatus FINAL dan tidak dapat diubah.'));
         }
 
@@ -1635,22 +1610,22 @@ class AppraisalEvaluation extends BaseController
         $cycleStage = $this->resolveCycleStage($cycle);
 
         if ($cycleStage < 6) {
-            if ($empId === (int) $appraisal->snapshot_evaluator_id && $appraisal->status === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+            if ($empId === (int) $appraisal->snapshot_evaluator_id && $appraisal->status === M_Appraisal::STATUS_PENILAIAN) {
                 $userMode = 'EVALUATOR';
             } elseif ($empId === (int) $appraisal->snapshot_reviewer_id && $appraisal->status === M_Appraisal::STATUS_REVIEW) {
                 $userMode = 'REVIEWER';
             } elseif ($isAdmin) {
-                if ($empId === (int) $appraisal->md_employee_id && $appraisal->status === M_Appraisal::STATUS_PENDING_ACK && ($post['user_mode'] ?? '') === 'EMPLOYEE') {
+                if ($empId === (int) $appraisal->md_employee_id && $appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW && ($post['user_mode'] ?? '') === 'EMPLOYEE') {
                     $userMode = 'EMPLOYEE';
-                } elseif ($appraisal->status === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+                } elseif ($appraisal->status === M_Appraisal::STATUS_PENILAIAN) {
                     $userMode = 'EVALUATOR';
                 } elseif ($appraisal->status === M_Appraisal::STATUS_REVIEW) {
                     $userMode = 'REVIEWER';
-                } elseif ($appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+                } elseif ($appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                     // Intervensi HR is after pembacaan (Stage 5)
                     $userMode = ($cycleStage === 5) ? 'HR' : 'EMPLOYEE';
                 }
-            } elseif (($empId === (int) $appraisal->md_employee_id || $isDuta) && $appraisal->status === M_Appraisal::STATUS_PENDING_ACK) {
+            } elseif (($empId === (int) $appraisal->md_employee_id || $isDuta) && $appraisal->status === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                 $userMode = 'EMPLOYEE';
             }
         }
@@ -1677,11 +1652,8 @@ class AppraisalEvaluation extends BaseController
 
         try {
             // Extract and normalize responses
-            $rawResponses            = $post['responses_json'] ?? $post['responses'] ?? null;
-            $actionScoresFallback    = $post['action_scores'] ?? [];
-            $checkedActionsFallback  = $post['checked_actions'] ?? [];
-            $booleanValuesFallback   = $post['boolean_value'] ?? [];
-            $responseList            = $this->normalizeResponseList($rawResponses, $actionScoresFallback, $checkedActionsFallback, $booleanValuesFallback);
+            $rawResponses = $post['responses_json'] ?? $post['responses'] ?? null;
+            $responseList = $this->normalizeResponseList($rawResponses);
 
             if ($userMode === 'EVALUATOR') {
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
@@ -1814,7 +1786,7 @@ class AppraisalEvaluation extends BaseController
             return $this->response->setJSON(message('error', false, 'Form penilaian tidak ditemukan.'));
         }
 
-        if ($appraisal->status === M_Appraisal::STATUS_FINALIZED) {
+        if ($appraisal->status === M_Appraisal::STATUS_FINAL) {
             return $this->response->setJSON(message('error', false, 'Form penilaian terkunci karena sudah berstatus FINALIZED.'));
         }
 
@@ -1838,11 +1810,8 @@ class AppraisalEvaluation extends BaseController
             $this->model->save($appraisal);
 
             // Save individual item responses
-            $rawList                 = $post['responses_json'] ?? $post['responses'] ?? (! empty($post['table']) ? $post['table'] : null);
-            $actionScoresFallback    = $post['action_scores'] ?? [];
-            $checkedActionsFallback  = $post['checked_actions'] ?? [];
-            $booleanValuesFallback   = $post['boolean_value'] ?? [];
-            $responseList            = $this->normalizeResponseList($rawList, $actionScoresFallback, $checkedActionsFallback, $booleanValuesFallback);
+            $rawList      = $post['responses_json'] ?? $post['responses'] ?? (! empty($post['table']) ? $post['table'] : null);
+            $responseList = $this->normalizeResponseList($rawList);
 
             $actorRole = ($empId === (int) $appraisal->snapshot_reviewer_id && $appraisal->status === M_Appraisal::STATUS_REVIEW) ? 'REVIEWER' : 'EVALUATOR';
 
@@ -1950,7 +1919,7 @@ class AppraisalEvaluation extends BaseController
     /**
      * Normalize responses payload whether submitted as JSON string or nested array
      */
-    protected function normalizeResponseList($raw, array $actionScoresFallback = [], array $checkedActionsFallback = [], array $booleanValuesFallback = []): array
+    protected function normalizeResponseList($raw): array
     {
         $list = [];
         if (! empty($raw)) {
@@ -1973,85 +1942,13 @@ class AppraisalEvaluation extends BaseController
             $itemsById[$itemId] = $row;
         }
 
-        // Merge fallback action_scores if provided
-        if (! empty($actionScoresFallback) && is_array($actionScoresFallback)) {
-            foreach ($actionScoresFallback as $fbItemId => $scores) {
-                $fbItemId = (int) $fbItemId;
-                if ($fbItemId <= 0 || ! is_array($scores)) {
-                    continue;
-                }
-                if (! isset($itemsById[$fbItemId])) {
-                    $itemsById[$fbItemId] = [
-                        'md_appraisal_template_item_id' => $fbItemId,
-                    ];
-                }
-                if (empty($itemsById[$fbItemId]['action_scores'])) {
-                    $itemsById[$fbItemId]['action_scores'] = array_values($scores);
-                }
-            }
-        }
-
-        // Merge fallback checked_actions if provided
-        if (! empty($checkedActionsFallback) && is_array($checkedActionsFallback)) {
-            foreach ($checkedActionsFallback as $fbItemId => $actions) {
-                $fbItemId = (int) $fbItemId;
-                if ($fbItemId <= 0) {
-                    continue;
-                }
-                if (! isset($itemsById[$fbItemId])) {
-                    $itemsById[$fbItemId] = [
-                        'md_appraisal_template_item_id' => $fbItemId,
-                    ];
-                }
-                if (! array_key_exists('checked_actions', $itemsById[$fbItemId])) {
-                    $itemsById[$fbItemId]['checked_actions'] = is_array($actions) ? array_values($actions) : [$actions];
-                    $itemsById[$fbItemId]['boolean_value']   = 'Y';
-                }
-            }
-        }
-
-        // Merge fallback boolean_value if provided
-        if (! empty($booleanValuesFallback) && is_array($booleanValuesFallback)) {
-            foreach ($booleanValuesFallback as $fbItemId => $bVal) {
-                $fbItemId = (int) $fbItemId;
-                if ($fbItemId <= 0) {
-                    continue;
-                }
-                if (! isset($itemsById[$fbItemId])) {
-                    $itemsById[$fbItemId] = [
-                        'md_appraisal_template_item_id' => $fbItemId,
-                    ];
-                }
-                if (! isset($itemsById[$fbItemId]['boolean_value'])) {
-                    $itemsById[$fbItemId]['boolean_value'] = in_array(strtoupper((string) $bVal), ['Y', '1', 'TRUE'], true) ? 'Y' : 'N';
-                }
-            }
-        }
-
         $normalized = [];
         foreach ($itemsById as $itemId => $row) {
             $isBooleanItem = isset($row['checked_actions']) || isset($row['boolean_value']);
             if ($isBooleanItem) {
                 unset($row['score']);
                 if (isset($row['checked_actions']) && is_array($row['checked_actions'])) {
-                    $hasYorN = false;
-                    foreach ($row['checked_actions'] as $v) {
-                        if (in_array(strtoupper((string) $v), ['Y', 'N'], true)) {
-                            $hasYorN = true;
-                            break;
-                        }
-                    }
-                    if ($hasYorN) {
-                        $indices = [];
-                        foreach ($row['checked_actions'] as $k => $v) {
-                            if (in_array(strtoupper((string) $v), ['Y', '1', 'TRUE'], true)) {
-                                $indices[] = (int) $k;
-                            }
-                        }
-                        $row['checked_actions'] = array_values($indices);
-                    } else {
-                        $row['checked_actions'] = array_values(array_map('intval', array_filter($row['checked_actions'], 'is_numeric')));
-                    }
+                    $row['checked_actions'] = array_values(array_map('intval', array_filter($row['checked_actions'], 'is_numeric')));
                 }
             } elseif (! empty($row['action_scores']) && is_array($row['action_scores'])) {
                 $row['action_scores'] = array_values(array_map(function ($s) {

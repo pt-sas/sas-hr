@@ -46,7 +46,7 @@ class AppraisalWorkflowServices extends BaseServices
         $this->cycleService->assertCycleModifiable((int) $appraisal->md_appraisal_cycle_id);
 
         // 2. Status Guard
-        if ($appraisal->status !== M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+        if ($appraisal->status !== M_Appraisal::STATUS_PENILAIAN) {
             throw new ValidationException("Form penilaian tidak dapat disubmit dari status '{$appraisal->status}'.");
         }
 
@@ -55,7 +55,7 @@ class AppraisalWorkflowServices extends BaseServices
         // 2. Next status: REVIEW if snapshot_reviewer_id is set, otherwise SUBMIT_REVIEW
         $nextStatus = ! empty($appraisal->snapshot_reviewer_id)
             ? M_Appraisal::STATUS_REVIEW
-            : M_Appraisal::STATUS_PENDING_ACK;
+            : M_Appraisal::STATUS_SUBMIT_REVIEW;
 
         $db = \Config\Database::connect();
         $db->transBegin();
@@ -133,7 +133,7 @@ class AppraisalWorkflowServices extends BaseServices
         }
 
         $previousStatus = $appraisal->status;
-        $nextStatus     = M_Appraisal::STATUS_PENDING_ACK;
+        $nextStatus     = M_Appraisal::STATUS_SUBMIT_REVIEW;
 
         $db = \Config\Database::connect();
         $db->transBegin();
@@ -198,12 +198,12 @@ class AppraisalWorkflowServices extends BaseServices
         $this->cycleService->assertCycleModifiable((int) $appraisal->md_appraisal_cycle_id);
 
         // 2. Status Guard
-        if ($appraisal->status !== M_Appraisal::STATUS_PENDING_ACK) {
+        if ($appraisal->status !== M_Appraisal::STATUS_SUBMIT_REVIEW) {
             throw new ValidationException("Form penilaian tidak dapat dikonfirmasi dari status '{$appraisal->status}'.");
         }
 
         $previousStatus = $appraisal->status;
-        $nextStatus     = M_Appraisal::STATUS_FINALIZED;
+        $nextStatus     = M_Appraisal::STATUS_FINAL;
 
         $db = \Config\Database::connect();
         $db->transBegin();

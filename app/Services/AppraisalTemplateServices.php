@@ -966,112 +966,12 @@ class AppraisalTemplateServices extends BaseServices
     }
 
     /**
-     * @deprecated Use normalizeSchema(['sections' => $sections], $targetGroup) instead.
+     * Pair a compact schema_json payload (['sections' => [...]]) with template header metadata
+     * for evaluation, scoring, preview, and PDF consumers.
      */
-    public static function compactSchema(array $sections, string $targetGroup = 'PERMANENT'): array
+    public static function buildTemplateSchema(array $schema, ?AppraisalTemplate $template = null): array
     {
-        return self::normalizeSchema(['sections' => $sections], $targetGroup);
-    }
-
-    /**
-     * Read-only adapter for Evaluation / Scoring / PDF consumers:
-     * Expand compact schema_json into the legacy {template, sections, items} shape
-     * consumed by AppraisalScoringServices, AppraisalEvaluation, and PDF/filling views.
-     * Template CRUD (show/save) does NOT use this method and operates on schema_json directly.
-     */
-    public static function expandSchema(array $data, ?AppraisalTemplate $template = null): array
-    {
-        // Already in legacy flat format
-        if (isset($data['items']) && is_array($data['items']) && isset($data['sections']) && !isset($data['sections'][0]['items'])) {
-            return $data;
-        }
-
-        $sections    = [];
-        $items       = [];
-        $usedSecIds  = [];
-        $usedItemIds = [];
-        $nextSecId   = 1;
-        $nextItemId  = 101;
-        $tplId       = $template ? (int) $template->md_appraisal_template_id : (int) ($data['template']['md_appraisal_template_id'] ?? 0);
-
-        foreach ($data['sections'] ?? [] as $sIdx => $sec) {
-            $secId   = (int) ($sec['id'] ?? ($sIdx + 1));
-            if ($secId <= 0 || isset($usedSecIds[$secId])) {
-                while (isset($usedSecIds[$nextSecId])) {
-                    $nextSecId++;
-                }
-                $secId = $nextSecId++;
-            }
-            $usedSecIds[$secId] = true;
-
-            $secType = strtoupper((string) ($sec['type'] ?? 'SCORE'));
-            $scale   = $sec['scale'] ?? ($secType === 'SCORE' ? [0, 4] : ($secType === 'WEIGHTED_CHECKLIST' ? [1, 3] : [0, 1]));
-            $minS    = (int) ($scale[0] ?? 0);
-            $maxS    = (int) ($scale[1] ?? ($secType === 'SCORE' ? 4 : ($secType === 'WEIGHTED_CHECKLIST' ? 3 : 1)));
-
-            $secWeight = 0.0;
-            $secItems  = (array) ($sec['items'] ?? []);
-
-            foreach ($secItems as $iIdx => $it) {
-                $itemId = (int) ($it['id'] ?? (($sIdx + 1) * 100 + $iIdx + 1));
-                if ($itemId <= 0 || isset($usedItemIds[$itemId])) {
-                    while (isset($usedItemIds[$nextItemId])) {
-                        $nextItemId++;
-                    }
-                    $itemId = $nextItemId++;
-                }
-                $usedItemIds[$itemId] = true;
-                $bobot  = (float) ($it['bobot'] ?? 0);
-                $secWeight += $bobot;
-
-                $title = (string) ($it['kompetensi'] ?? $it['aspek'] ?? $it['parameter'] ?? '');
-                $desc  = (string) ($it['desc'] ?? '');
-                $actions = (array) ($it['indikator'] ?? []);
-
-                $cfg = [
-                    'min_score' => $minS,
-                    'max_score' => $maxS,
-                ];
-                if ($secType === 'SCORE' || $secType === 'BOOLEAN') {
-                    $cfg['competency'] = $title;
-                    if (!empty($actions)) {
-                        $cfg['key_actions'] = $actions;
-                    }
-                } elseif ($secType === 'WEIGHTED_CHECKLIST') {
-                    $cfg['aspect'] = $title;
-                    $cfg['bobot']  = $bobot;
-                    if ($desc !== '') {
-                        $cfg['description'] = $desc;
-                    }
-                } elseif ($secType === 'SINGLE_CHECKLIST' && !empty($actions)) {
-                    $cfg['key_actions'] = $actions;
-                }
-
-                $items[] = [
-                    'md_appraisal_template_item_id' => $itemId,
-                    'md_appraisal_section_id'       => $secId,
-                    'input_type'                    => $secType,
-                    'title'                         => $title,
-                    'description'                   => $desc,
-                    'weight'                        => $bobot,
-                    'sequence_order'                => $iIdx + 1,
-                    'is_required'                   => 'Y',
-                    'config'                        => $cfg,
-                ];
-            }
-
-            $sections[] = [
-                'md_appraisal_section_id'  => $secId,
-                'md_appraisal_template_id' => $tplId,
-                'name'                     => (string) ($sec['name'] ?? ''),
-                'section_type'             => $secType,
-                'weight'                   => $secWeight,
-                'sequence_order'           => $sIdx + 1,
-                'description'              => '',
-            ];
-        }
-
-        $tplArr = $data['template'] ?? [];
+        $tplArr = $schema['template'] ?? [];
         if ($template) {
             $tplArr = [
                 'md_appraisal_template_id' => (int) $template->md_appraisal_template_id,
@@ -1085,37 +985,36 @@ class AppraisalTemplateServices extends BaseServices
 
         $result = [
             'template' => $tplArr,
-            'sections' => $sections,
-            'items'    => $items,
+            'sections' => array_values((array) ($schema['sections'] ?? [])),
         ];
-        if (isset($data['config'])) {
-            $result['config'] = $data['config'];
+        if (isset($schema['config'])) {
+            $result['config'] = $schema['config'];
         }
 
         return $result;
     }
 
     /**
-     * Resolve and expand the immutable schema_json from md_appraisal_template
+     * Resolve the immutable compact schema_json from md_appraisal_template
      * for a given Appraisal record via md_appraisal_template_id.
      */
-    public static function resolveExpandedSchemaForAppraisal(Appraisal $appraisal): array
+    public static function resolveSchemaForAppraisal(Appraisal $appraisal): array
     {
         static $cache = [];
 
         $templateId = (int) ($appraisal->md_appraisal_template_id ?? 0);
         if ($templateId <= 0) {
-            return ['template' => [], 'sections' => [], 'items' => []];
+            return ['template' => [], 'sections' => []];
         }
 
         if (! isset($cache[$templateId])) {
             $template = (new M_AppraisalTemplate())->find($templateId);
             if (! $template) {
-                $cache[$templateId] = ['template' => [], 'sections' => [], 'items' => []];
+                $cache[$templateId] = ['template' => [], 'sections' => []];
             } else {
                 $raw    = $template->schema_json ?? [];
                 $schema = is_string($raw) ? (json_decode($raw, true) ?: []) : (array) $raw;
-                $cache[$templateId] = self::expandSchema(is_array($schema) ? $schema : [], $template);
+                $cache[$templateId] = self::buildTemplateSchema(is_array($schema) ? $schema : [], $template);
             }
         }
 

@@ -671,9 +671,7 @@ class AppraisalTemplate extends BaseController
                     }
 
                     $schema   = AppraisalTemplateServices::normalizeSchema(['sections' => $rawSections], $targetGroup);
-                    $expanded = AppraisalTemplateServices::expandSchema($schema);
-                    $sections = $expanded['sections'];
-                    $items    = $expanded['items'];
+                    $sections = $schema['sections'];
                 }
             } elseif ($templateId > 0) {
                 // Existing saved template preview
@@ -690,14 +688,11 @@ class AppraisalTemplate extends BaseController
                     : ((array) ($tpl->schema_json ?? []));
 
                 if (!empty($schema['sections'])) {
-                    $expanded    = AppraisalTemplateServices::expandSchema($schema, $tpl);
-                    $sections    = $expanded['sections'];
-                    $items       = $expanded['items'];
-                    $targetGroup = strtoupper((string) ($expanded['template']['target_group'] ?? $targetGroup));
+                    $sections = array_values((array) $schema['sections']);
                 }
             }
 
-            // Snapshot format consumed by form_appraisal components
+            // Compact schema format consumed directly by form_appraisal components
             $templateSnapshot = [
                 'template' => [
                     'title'         => $templateTitle,
@@ -706,7 +701,6 @@ class AppraisalTemplate extends BaseController
                     'target_group'  => $targetGroup,
                 ],
                 'sections' => $sections,
-                'items'    => $items,
             ];
 
             // Simulated appraisal payload for VIEW mode

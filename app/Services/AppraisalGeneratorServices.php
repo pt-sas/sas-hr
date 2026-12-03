@@ -163,7 +163,7 @@ class AppraisalGeneratorServices extends BaseServices
                 $appraisal->snapshot_evaluator_id = $evaluatorId;
                 $appraisal->snapshot_reviewer_id  = $reviewerId > 0 ? $reviewerId : null;
 
-                $appraisal->status                = M_Appraisal::STATUS_DRAFT_EVALUATOR;
+                $appraisal->status                = M_Appraisal::STATUS_PENILAIAN;
                 $appraisal->created_by            = $userId;
                 $appraisal->updated_by            = $userId;
 

@@ -526,19 +526,19 @@ class AppraisalCycle extends BaseController
 
                 $divisionGroups[$div]['total']++;
 
-                if ($st === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+                if ($st === M_Appraisal::STATUS_PENILAIAN) {
                     $draftEvaluator++;
                     $divisionGroups[$div]['in_progress']++;
-                } elseif ($st === M_Appraisal::STATUS_SUBMITTED_EVALUATOR) {
+                } elseif ($st === M_Appraisal::STATUS_SUBMIT_PENILAIAN) {
                     $submittedEvaluator++;
                     $divisionGroups[$div]['in_progress']++;
                 } elseif ($st === M_Appraisal::STATUS_REVIEW) {
                     $reviewReviewer++;
                     $divisionGroups[$div]['in_progress']++;
-                } elseif ($st === M_Appraisal::STATUS_PENDING_ACK) {
+                } elseif ($st === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                     $pendingAck++;
                     $divisionGroups[$div]['in_progress']++;
-                } elseif ($st === M_Appraisal::STATUS_FINALIZED) {
+                } elseif ($st === M_Appraisal::STATUS_FINAL) {
                     $finalized++;
                     $divisionGroups[$div]['finalized']++;
                 }

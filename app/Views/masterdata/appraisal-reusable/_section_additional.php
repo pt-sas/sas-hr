@@ -7,44 +7,13 @@
     if ($displayMode === 'compare') {
         $booleanSections = $booleanSections ?? [];
     } else {
-        $sections = $template_snapshot['sections'] ?? [];
-        $items    = $template_snapshot['items'] ?? [];
-
-        $itemsBySection = [];
-        foreach ($items as $item) {
-            $secId = (int) ($item['md_appraisal_section_id'] ?? 0);
-            $itemsBySection[$secId][] = $item;
-        }
-
-        $booleanSections = [];
-        foreach ($sections as $sec) {
-            if (strtoupper($sec['section_type'] ?? '') === 'BOOLEAN') {
-                $booleanSections[] = $sec;
-            }
-        }
-
-        if (empty($booleanSections) && ! empty($sections)) {
-            foreach ($sections as $sec) {
-                $secId    = (int) $sec['md_appraisal_section_id'];
-                $secItems = $itemsBySection[$secId] ?? [];
-                $hasScore = false;
-                $hasBool  = false;
-                foreach ($secItems as $si) {
-                    $it = strtoupper($si['input_type'] ?? '');
-                    if ($it === 'SCORE') $hasScore = true;
-                    if ($it === 'BOOLEAN') $hasBool = true;
-                }
-                if ($hasBool && ! $hasScore) {
-                    $booleanSections[] = $sec;
-                }
-            }
-        }
-
+        $sections        = $template_snapshot['sections'] ?? [];
         $allBooleanItems = [];
-        foreach ($booleanSections as $bSec) {
-            $bId = (int) $bSec['md_appraisal_section_id'];
-            foreach ($itemsBySection[$bId] ?? [] as $it) {
-                $allBooleanItems[] = $it;
+        foreach ($sections as $sec) {
+            if (strtoupper((string) ($sec['type'] ?? '')) === 'BOOLEAN') {
+                foreach ($sec['items'] ?? [] as $it) {
+                    $allBooleanItems[] = $it;
+                }
             }
         }
 
@@ -230,11 +199,10 @@
                 <?php if (! empty($allBooleanItems)): ?>
                     <?php foreach ($allBooleanItems as $bIdx => $bItem): ?>
                         <?php
-                            $bItemId     = (int) ($bItem['md_appraisal_template_item_id'] ?? $bItem['template_item_id']);
-                            $bCfg        = (array) ($bItem['config'] ?? []);
-                            $bTitle      = ! empty($bCfg['competency']) ? $bCfg['competency'] : (! empty($bItem['title']) ? $bItem['title'] : ('Kompetensi ' . ($bIdx + 1)));
-                            $bDef        = ! empty($bItem['description']) ? $bItem['description'] : (! empty($bCfg['definition']) ? $bCfg['definition'] : '-');
-                            $bKeyActions = appraisal_parse_actions($bCfg['key_actions'] ?? null);
+                            $bItemId     = (int) ($bItem['id'] ?? 0);
+                            $bTitle      = ! empty($bItem['kompetensi']) ? $bItem['kompetensi'] : ('Kompetensi ' . ($bIdx + 1));
+                            $bDef        = ! empty($bItem['desc']) ? $bItem['desc'] : '-';
+                            $bKeyActions = appraisal_parse_actions($bItem['indikator'] ?? null);
 
                             $bResp          = $responses_by_item_id[$bItemId] ?? null;
                             $activePayload  = appraisal_resolve_active_payload($bResp, $displayMode, $userMode);
@@ -247,23 +215,7 @@
                             <?php if (! empty($bKeyActions)): ?>
                                 <?php foreach ($bKeyActions as $kIdx => $ka): ?>
                                     <?php
-                                        $isActionChecked = false;
-                                        if (! empty($checkedActions) && is_array($checkedActions)) {
-                                            $hasYorN = false;
-                                            foreach ($checkedActions as $v) {
-                                                if (in_array(strtoupper((string) $v), ['Y', 'N'], true)) {
-                                                    $hasYorN = true;
-                                                    break;
-                                                }
-                                            }
-                                            if ($hasYorN) {
-                                                $val = $checkedActions[$kIdx] ?? $checkedActions[(string) $kIdx] ?? null;
-                                                $isActionChecked = in_array(strtoupper((string) $val), ['Y', '1', 'TRUE'], true);
-                                            } else {
-                                                $isActionChecked = in_array((string) $kIdx, array_map('strval', $checkedActions), true)
-                                                    || in_array($ka, $checkedActions, true);
-                                            }
-                                        }
+                                        $isActionChecked = is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions);
                                         if ($displayMode === 'readonly' && $isActionChecked) {
                                             $itemsKompetensiTambahan[] = preg_replace('/^[a-z0-9][\.\)]\s*/i', '', trim($ka));
                                         }
@@ -300,7 +252,6 @@
                                                     <input type="checkbox"
                                                         class="custom-control-input ka-item-checkbox"
                                                         id="ka_check_<?= $bItemId ?>_<?= $kIdx ?>"
-                                                        name="checked_actions[<?= $bItemId ?>][]"
                                                         value="<?= $kIdx ?>"
                                                         data-parent-id="<?= $bItemId ?>"
                                                         data-action-idx="<?= $kIdx ?>"
@@ -337,7 +288,6 @@
                                                 <input type="checkbox"
                                                     class="custom-control-input boolean-item-checkbox"
                                                     id="bool_check_<?= $bItemId ?>"
-                                                    name="boolean_value[<?= $bItemId ?>]"
                                                     value="Y"
                                                     data-parent-id="<?= $bItemId ?>"
                                                     <?= $isProven ? 'checked' : '' ?>

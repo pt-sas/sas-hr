@@ -509,11 +509,11 @@ class Template
         $canAcknowledge   = $isDirectEmployee || $isDuta;
         $canHrOverride    = $isAdmin && !$isDirectEmployee && !$isDuta && $cycleStage === 5;
 
-        if ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_DRAFT_EVALUATOR && ($roleTab === 'EVALUATOR' || (int) ($row['snapshot_evaluator_id'] ?? 0) === $empId || ($isAdmin && $roleTab !== 'EMPLOYEE'))) {
+        if ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_PENILAIAN && ($roleTab === 'EVALUATOR' || (int) ($row['snapshot_evaluator_id'] ?? 0) === $empId || ($isAdmin && $roleTab !== 'EMPLOYEE'))) {
             $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="Isi Penilaian"><i class="fas fa-edit text-primary"></i></a>';
         } elseif ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_REVIEW && ($roleTab === 'REVIEWER' || (int) ($row['snapshot_reviewer_id'] ?? 0) === $empId || ($isAdmin && $roleTab !== 'EMPLOYEE'))) {
             $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="Review Peninjau"><i class="fas fa-user-check text-info"></i></a>';
-        } elseif ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_PENDING_ACK && ($canAcknowledge || $canHrOverride)) {
+        } elseif ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_SUBMIT_REVIEW && ($canAcknowledge || $canHrOverride)) {
             // Intervensi HR is strictly AFTER pembacaan (Stage 5)
             if ($canHrOverride) {
                 $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="Edit Penilaian"><i class="fas fa-edit text-primary"></i></a>';
@@ -524,7 +524,7 @@ class Template
                 }
                 $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="' . $ttdTitle . '"><i class="fas fa-signature text-warning"></i></a>';
             }
-        } elseif ($status === M_Appraisal::STATUS_FINALIZED) {
+        } elseif ($status === M_Appraisal::STATUS_FINAL) {
             $actions .= '<a class="btn btn-sm" href="' . base_url('sas/penilaian/complete/' . $id) . '" title="Rapor Kinerja"><i class="fas fa-file-alt text-success"></i></a>';
         } else {
             $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'VIEW\')" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
@@ -563,11 +563,11 @@ class Template
         $nudgeTargetId = $nudgeTargetMap[$appStatus] ?? 0;
         $canNudge      = $isAdmin
             && $cycleStatus !== 'CLOSED'
-            && $appStatus !== M_Appraisal::STATUS_FINALIZED
+            && $appStatus !== M_Appraisal::STATUS_FINAL
             && $nudgeTargetId > 0;
 
         $actions = '<div class="d-flex align-items-center justify-content-center" style="gap: 4px;">';
-        if ($appStatus !== M_Appraisal::STATUS_FINALIZED) {
+        if ($appStatus !== M_Appraisal::STATUS_FINAL) {
             // Pending / Active: Nudge (HR/Admin only, actionable stages) + Preview Form
             if ($canNudge) {
                 $actions .= '<button type="button" class="btn btn-sm" onclick="window.nudgeAppraisal(' . $id . ', \'' . esc(addslashes($employeeName)) . '\')" data-toggle="tooltip" title="Kirim Pengingat (Nudge)"><i class="fas fa-bell text-warning"></i></button>';

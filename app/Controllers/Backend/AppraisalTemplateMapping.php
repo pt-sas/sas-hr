@@ -134,10 +134,10 @@ class AppraisalTemplateMapping extends BaseController
         $scoping = is_array($post['scoping'] ?? null) ? $post['scoping'] : $post;
 
         $idsByKey = [
-            'branch_ids'    => $this->normalizeIdList($scoping['branch_ids'] ?? $scoping['md_branch_id'] ?? []),
-            'division_ids'  => $this->normalizeIdList($scoping['division_ids'] ?? $scoping['md_division_id'] ?? []),
-            'levelling_ids' => $this->normalizeIdList($scoping['levelling_ids'] ?? $scoping['md_levelling_id'] ?? $scoping['leveling_ids'] ?? []),
-            'position_ids'  => $this->normalizeIdList($scoping['position_ids'] ?? $scoping['md_position_id'] ?? []),
+            'branch_ids'    => $this->normalizeIdList($scoping['branch_ids'] ?? []),
+            'division_ids'  => $this->normalizeIdList($scoping['division_ids'] ?? []),
+            'levelling_ids' => $this->normalizeIdList($scoping['levelling_ids'] ?? []),
+            'position_ids'  => $this->normalizeIdList($scoping['position_ids'] ?? []),
         ];
 
         $userId = (int) ($this->access->getSessionUser() ?? 0);

@@ -24,60 +24,19 @@ $cleanActionText = function (string $text): string {
     return preg_replace('/^[a-z0-9][\.\)]\s*/i', '', trim($text));
 };
 
-// Partition sections into SCORE and BOOLEAN
-$sections = $snapshot['sections'] ?? [];
-$items    = $snapshot['items'] ?? [];
-
-$itemsBySection = [];
-foreach ($items as $item) {
-    $secId = (int) ($item['md_appraisal_section_id'] ?? 0);
-    $itemsBySection[$secId][] = $item;
-}
-
-$scoreSections   = [];
-$booleanSections = [];
+// Partition compact schema sections into SCORE and BOOLEAN items
+$sections        = $snapshot['sections'] ?? [];
+$allScoreItems   = [];
+$allBooleanItems = [];
 
 foreach ($sections as $sec) {
-    $secType = strtoupper($sec['section_type'] ?? '');
-    if ($secType === 'SCORE') {
-        $scoreSections[] = $sec;
-    } elseif ($secType === 'BOOLEAN') {
-        $booleanSections[] = $sec;
-    }
-}
-
-if (empty($scoreSections) && empty($booleanSections) && !empty($sections)) {
-    foreach ($sections as $sec) {
-        $secId = (int) $sec['md_appraisal_section_id'];
-        $secItems = $itemsBySection[$secId] ?? [];
-        $hasScore = false;
-        $hasBool  = false;
-        foreach ($secItems as $si) {
-            $it = strtoupper($si['input_type'] ?? '');
-            if ($it === 'SCORE') $hasScore = true;
-            if ($it === 'BOOLEAN') $hasBool = true;
-        }
-        if ($hasBool && !$hasScore) {
-            $booleanSections[] = $sec;
+    $secType = strtoupper((string) ($sec['type'] ?? 'SCORE'));
+    foreach ($sec['items'] ?? [] as $it) {
+        if ($secType === 'BOOLEAN') {
+            $allBooleanItems[] = $it;
         } else {
-            $scoreSections[] = $sec;
+            $allScoreItems[] = $it;
         }
-    }
-}
-
-$allScoreItems = [];
-foreach ($scoreSections as $sSec) {
-    $sId = (int) $sSec['md_appraisal_section_id'];
-    foreach ($itemsBySection[$sId] ?? [] as $it) {
-        $allScoreItems[] = $it;
-    }
-}
-
-$allBooleanItems = [];
-foreach ($booleanSections as $bSec) {
-    $bId = (int) $bSec['md_appraisal_section_id'];
-    foreach ($itemsBySection[$bId] ?? [] as $it) {
-        $allBooleanItems[] = $it;
     }
 }
 
@@ -178,10 +137,9 @@ $itemsKompetensiTambahan = [];
     <?php if (!empty($allScoreItems)): ?>
         <?php foreach ($allScoreItems as $cIdx => $item): ?>
             <?php
-                $itemId      = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id']);
-                $cfg         = (array) ($item['config'] ?? []);
-                $compTitle   = !empty($cfg['competency']) ? $cfg['competency'] : (!empty($item['title']) ? $item['title'] : ('Kompetensi ' . ($cIdx + 1)));
-                $actions     = appraisal_parse_actions($cfg['key_actions'] ?? null);
+                $itemId      = (int) ($item['id'] ?? 0);
+                $compTitle   = !empty($item['kompetensi']) ? $item['kompetensi'] : ('Kompetensi ' . ($cIdx + 1));
+                $actions     = appraisal_parse_actions($item['indikator'] ?? null);
 
                 $resp          = $responses_by_item_id[$itemId] ?? null;
                 $activePayload = appraisal_resolve_active_payload($resp, 'readonly');
@@ -297,10 +255,9 @@ $itemsKompetensiTambahan = [];
     <?php if (!empty($allBooleanItems)): ?>
         <?php foreach ($allBooleanItems as $bIdx => $bItem): ?>
             <?php
-                $bItemId      = (int) ($bItem['md_appraisal_template_item_id'] ?? $bItem['template_item_id']);
-                $bCfg         = (array) ($bItem['config'] ?? []);
-                $bTitle       = !empty($bCfg['competency']) ? $bCfg['competency'] : (!empty($bItem['title']) ? $bItem['title'] : ('Kompetensi ' . ($bIdx + 1)));
-                $bKeyActions  = appraisal_parse_actions($bCfg['key_actions'] ?? null);
+                $bItemId      = (int) ($bItem['id'] ?? 0);
+                $bTitle       = !empty($bItem['kompetensi']) ? $bItem['kompetensi'] : ('Kompetensi ' . ($bIdx + 1));
+                $bKeyActions  = appraisal_parse_actions($bItem['indikator'] ?? null);
 
                 $bResp          = $responses_by_item_id[$bItemId] ?? null;
                 $activePayload  = appraisal_resolve_active_payload($bResp, 'readonly');
@@ -313,7 +270,7 @@ $itemsKompetensiTambahan = [];
             <?php if (!empty($bKeyActions)): ?>
                 <?php foreach ($bKeyActions as $kIdx => $ka): ?>
                     <?php
-                        $isActionChecked = is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions, (string) $ka);
+                        $isActionChecked = is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions);
 
                         if ($isActionChecked) {
                             $itemsKompetensiTambahan[] = $cleanActionText($ka);

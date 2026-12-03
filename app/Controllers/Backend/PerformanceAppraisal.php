@@ -291,11 +291,11 @@ class PerformanceAppraisal extends BaseController
 
                 $divisionGroups[$div]['total']++;
 
-                if ($st === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+                if ($st === M_Appraisal::STATUS_PENILAIAN) {
                     $draftEvaluator++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['penilaian']++;
-                } elseif ($st === M_Appraisal::STATUS_SUBMITTED_EVALUATOR) {
+                } elseif ($st === M_Appraisal::STATUS_SUBMIT_PENILAIAN) {
                     $submittedEvaluator++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['submit_penilaian']++;
@@ -303,11 +303,11 @@ class PerformanceAppraisal extends BaseController
                     $reviewReviewer++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['review_reviewer']++;
-                } elseif ($st === M_Appraisal::STATUS_PENDING_ACK) {
+                } elseif ($st === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                     $pendingAck++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['pending_ack']++;
-                } elseif ($st === M_Appraisal::STATUS_FINALIZED) {
+                } elseif ($st === M_Appraisal::STATUS_FINAL) {
                     $finalized++;
                     $divisionGroups[$div]['finalized']++;
 

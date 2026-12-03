@@ -8,33 +8,11 @@
         $isHr        = ! empty($is_hr_intervened);
         $singleItems = $single_items ?? [];
     } else {
-        $sections = $template_snapshot['sections'] ?? [];
-        $items    = $template_snapshot['items'] ?? [];
-
-        $itemsBySection = [];
-        foreach ($items as $item) {
-            $secId = (int) ($item['md_appraisal_section_id'] ?? 0);
-            $itemsBySection[$secId][] = $item;
-        }
-
-        $singleSections = [];
-        foreach ($sections as $sec) {
-            if (strtoupper($sec['section_type'] ?? '') === 'SINGLE_CHECKLIST') {
-                $singleSections[] = $sec;
-            }
-        }
-
+        $sections    = $template_snapshot['sections'] ?? [];
         $singleItems = [];
-        foreach ($singleSections as $sSec) {
-            $secId = (int) $sSec['md_appraisal_section_id'];
-            foreach ($itemsBySection[$secId] ?? [] as $it) {
-                $singleItems[] = $it;
-            }
-        }
-
-        if (empty($singleItems) && ! empty($items)) {
-            foreach ($items as $it) {
-                if (strtoupper($it['input_type'] ?? '') === 'SINGLE_CHECKLIST') {
+        foreach ($sections as $sec) {
+            if (strtoupper((string) ($sec['type'] ?? '')) === 'SINGLE_CHECKLIST') {
+                foreach ($sec['items'] ?? [] as $it) {
                     $singleItems[] = $it;
                 }
             }
@@ -163,8 +141,8 @@
                     <?php if (! empty($singleItems)): ?>
                         <?php foreach ($singleItems as $idx => $item): ?>
                             <?php
-                                $itemId    = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id'] ?? ($idx + 1));
-                                $title     = ! empty($item['title']) ? $item['title'] : ('Kriteria ' . ($idx + 1));
+                                $itemId    = (int) ($item['id'] ?? ($idx + 1));
+                                $title     = ! empty($item['parameter']) ? $item['parameter'] : ('Kriteria ' . ($idx + 1));
                                 $resp      = $responses_by_item_id[$itemId] ?? null;
                                 $isChecked = false;
                                 $otherText = '';

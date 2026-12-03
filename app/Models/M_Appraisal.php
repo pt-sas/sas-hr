@@ -44,12 +44,6 @@ class M_Appraisal extends Model
     public const STATUS_SUBMIT_REVIEW    = 'SUBMIT_REVIEW';
     public const STATUS_FINAL            = 'FINAL';
 
-    // Backward-compatibility aliases
-    public const STATUS_DRAFT_EVALUATOR     = self::STATUS_PENILAIAN;
-    public const STATUS_SUBMITTED_EVALUATOR = self::STATUS_SUBMIT_PENILAIAN;
-    public const STATUS_PENDING_ACK         = self::STATUS_SUBMIT_REVIEW;
-    public const STATUS_FINALIZED           = self::STATUS_FINAL;
-
     /**
      * Standardized human-readable status labels across all appraisal views.
      * Resolves from sys_reference ('AppraisalWorkflowStatus') via M_Reference,

@@ -19,20 +19,18 @@ if (!empty($startDate) && !empty($endDate)) {
     $periodeText = $cycleTitle;
 }
 
-$items = $snapshot['items'] ?? [];
-$sections = $snapshot['sections'] ?? [];
-
+$sections      = $snapshot['sections'] ?? [];
 $weightedItems = [];
 $singleItems   = [];
 
-foreach ($items as $it) {
-    $itType = strtoupper($it['input_type'] ?? '');
-    if ($itType === 'WEIGHTED_CHECKLIST') {
-        $weightedItems[] = $it;
-    } elseif ($itType === 'SINGLE_CHECKLIST') {
-        $singleItems[] = $it;
-    } else {
-        $weightedItems[] = $it;
+foreach ($sections as $sec) {
+    $secType = strtoupper((string) ($sec['type'] ?? ''));
+    foreach ($sec['items'] ?? [] as $it) {
+        if ($secType === 'SINGLE_CHECKLIST') {
+            $singleItems[] = $it;
+        } else {
+            $weightedItems[] = $it;
+        }
     }
 }
 
@@ -127,12 +125,11 @@ $totNilai     = 0;
 
 if (!empty($weightedItems)) {
     foreach ($weightedItems as $idx => $it) {
-        $itemId = (int) ($it['md_appraisal_template_item_id'] ?? $it['template_item_id'] ?? ($idx + 1));
-        $cfg    = (array) ($it['config'] ?? []);
-        $title  = !empty($it['title']) ? $it['title'] : ($cfg['aspect'] ?? ('Aspek Operasional ' . ($idx + 1)));
-        $desc   = !empty($it['description']) ? $it['description'] : ($cfg['description'] ?? '');
-        
-        $bobot  = (int) round((float) ($it['weight'] ?? $cfg['bobot'] ?? 1));
+        $itemId = (int) ($it['id'] ?? ($idx + 1));
+        $title  = !empty($it['aspek']) ? $it['aspek'] : ('Aspek Operasional ' . ($idx + 1));
+        $desc   = !empty($it['desc']) ? $it['desc'] : '';
+
+        $bobot  = (int) round((float) ($it['bobot'] ?? 1));
         if ($bobot <= 0) $bobot = 1;
 
         $resp = $responses_by_item_id[$itemId] ?? null;
@@ -178,9 +175,8 @@ if (!empty($weightedItems)) {
 $checkedCount = 0;
 if (!empty($singleItems)) {
     foreach ($singleItems as $sIdx => $sItem) {
-        $sItemId = (int) ($sItem['md_appraisal_template_item_id'] ?? $sItem['template_item_id'] ?? ($sIdx + 1));
-        $sCfg    = (array) ($sItem['config'] ?? []);
-        $sActions = appraisal_parse_actions($sCfg['key_actions'] ?? null);
+        $sItemId  = (int) ($sItem['id'] ?? ($sIdx + 1));
+        $sActions = appraisal_parse_actions($sItem['indikator'] ?? null);
 
         $sResp          = $responses_by_item_id[$sItemId] ?? null;
         $activePayload  = appraisal_resolve_active_payload($sResp, 'readonly');
@@ -189,7 +185,7 @@ if (!empty($singleItems)) {
 
         if (!empty($sActions)) {
             foreach ($sActions as $kIdx => $ka) {
-                if (is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions, (string) $ka)) {
+                if (is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions)) {
                     $checkedCount++;
                     $itemsKompetensiTambahan[] = $cleanActionText($ka);
                 }
@@ -197,7 +193,7 @@ if (!empty($singleItems)) {
         } else {
             if (in_array(strtoupper((string) ($booleanValue ?? '')), ['Y', '1', 'TRUE'], true)) {
                 $checkedCount++;
-                $sTitle = !empty($sItem['title']) ? $sItem['title'] : ($sCfg['competency'] ?? ('Item Checklist ' . ($sIdx + 1)));
+                $sTitle = !empty($sItem['parameter']) ? $sItem['parameter'] : ('Item Checklist ' . ($sIdx + 1));
                 $itemsKompetensiTambahan[] = $cleanActionText($sTitle);
             }
         }
@@ -277,11 +273,10 @@ $officialRating   = appraisal_rating_meta($scoredBobot > 0 ? (float) $totNilai :
     <tbody>
     <?php foreach ($singleItems as $sIdx => $sItem): ?>
         <?php
-            $sItemId = (int) ($sItem['md_appraisal_template_item_id'] ?? $sItem['template_item_id'] ?? ($sIdx + 1));
-            $sCfg    = (array) ($sItem['config'] ?? []);
-            $sTitle  = !empty($sItem['title']) ? $sItem['title'] : ($sCfg['competency'] ?? ('Item Checklist ' . ($sIdx + 1)));
-            $sDesc   = !empty($sItem['description']) ? $sItem['description'] : ($sCfg['description'] ?? 'Pemeriksaan standar operasional');
-            $sActions = appraisal_parse_actions($sCfg['key_actions'] ?? null);
+            $sItemId  = (int) ($sItem['id'] ?? ($sIdx + 1));
+            $sTitle   = !empty($sItem['parameter']) ? $sItem['parameter'] : ('Item Checklist ' . ($sIdx + 1));
+            $sDesc    = !empty($sItem['desc']) ? $sItem['desc'] : 'Pemeriksaan standar operasional';
+            $sActions = appraisal_parse_actions($sItem['indikator'] ?? null);
 
             $sResp          = $responses_by_item_id[$sItemId] ?? null;
             $activePayload  = appraisal_resolve_active_payload($sResp, 'readonly');
@@ -291,7 +286,7 @@ $officialRating   = appraisal_rating_meta($scoredBobot > 0 ? (float) $totNilai :
         <?php if (!empty($sActions)): ?>
             <?php foreach ($sActions as $kIdx => $ka): ?>
                 <?php
-                    $isActionChecked = is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions, (string) $ka);
+                    $isActionChecked = is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions);
                 ?>
                 <tr nobr="true">
                     <?php if ($kIdx === 0): ?>
