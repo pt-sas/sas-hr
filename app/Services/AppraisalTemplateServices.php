@@ -240,11 +240,11 @@ class AppraisalTemplateServices extends BaseServices
         $template = $this->templateModel->find($templateId);
 
         if (! $template) {
-            throw new NotFoundException('Appraisal template not found.');
+            throw new NotFoundException('Template penilaian tidak ditemukan.');
         }
 
         if ($template->status !== M_AppraisalTemplate::STATUS_DRAFT) {
-            throw new ValidationException('Only DRAFT templates can be published.');
+            throw new ValidationException('Hanya template berstatus DRAFT yang dapat dipublish.');
         }
 
         // Verify template has at least one active item in schema_json
@@ -257,7 +257,7 @@ class AppraisalTemplateServices extends BaseServices
         }
 
         if ($itemCount === 0) {
-            throw new ValidationException('Cannot publish an appraisal template without evaluation items.');
+            throw new ValidationException('Template tidak dapat dipublish karena belum memiliki item penilaian.');
         }
 
         $this->assertNoScopeConflict($template);
@@ -327,11 +327,11 @@ class AppraisalTemplateServices extends BaseServices
         $sourceTemplate = $this->templateModel->find($templateId);
 
         if (! $sourceTemplate) {
-            throw new NotFoundException('Source appraisal template not found.');
+            throw new NotFoundException('Template sumber tidak ditemukan.');
         }
 
         if ($sourceTemplate->status !== M_AppraisalTemplate::STATUS_PUBLISHED) {
-            throw new ValidationException('New versions can only be created from PUBLISHED templates.');
+            throw new ValidationException('Versi baru hanya dapat dibuat dari template berstatus PUBLISHED.');
         }
 
         // Guard against multiple active drafts for the same template code
@@ -393,7 +393,7 @@ class AppraisalTemplateServices extends BaseServices
 
             if ($db->transStatus() === false) {
                 $db->transRollback();
-                throw new DatabaseException('Failed to clone appraisal template version.');
+                throw new DatabaseException('Gagal membuat versi baru template penilaian.');
             }
 
             $db->transCommit();
@@ -418,11 +418,11 @@ class AppraisalTemplateServices extends BaseServices
         $template = $this->templateModel->find($templateId);
 
         if (! $template) {
-            throw new NotFoundException('Appraisal template not found.');
+            throw new NotFoundException('Template penilaian tidak ditemukan.');
         }
 
         if ($template->status === M_AppraisalTemplate::STATUS_ARCHIVED) {
-            throw new ValidationException('Template is already archived.');
+            throw new ValidationException('Template sudah berstatus arsip.');
         }
 
         $template->status     = M_AppraisalTemplate::STATUS_ARCHIVED;
@@ -679,7 +679,7 @@ class AppraisalTemplateServices extends BaseServices
         $template = $this->templateModel->find($templateId);
 
         if (! $template) {
-            throw new NotFoundException('Appraisal template not found.');
+            throw new NotFoundException('Template penilaian tidak ditemukan.');
         }
 
         if ($template->status !== M_AppraisalTemplate::STATUS_PUBLISHED) {

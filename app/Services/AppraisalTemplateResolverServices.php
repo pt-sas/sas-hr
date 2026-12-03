@@ -107,7 +107,7 @@ class AppraisalTemplateResolverServices extends BaseServices
         if (! $best) {
             $branchStr   = implode(',', $branchIds);
             $divisionStr = implode(',', $divisionIds);
-            throw new NotFoundException("No published appraisal template ({$expectedTargetGroup}) found matching Branch: [{$branchStr}], Division: [{$divisionStr}], Levelling: {$levellingId}, Position: {$positionId}.");
+            throw new NotFoundException("Tidak ada template penilaian ({$expectedTargetGroup}) berstatus PUBLISHED yang cocok untuk karyawan ini.");
         }
 
         return $best;

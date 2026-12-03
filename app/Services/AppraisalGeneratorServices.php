@@ -36,7 +36,7 @@ class AppraisalGeneratorServices extends BaseServices
         $cycle = $this->cycleModel->find($cycleId);
 
         if (! $cycle || ! $cycle->isOpen()) {
-            throw new ValidationException('Appraisals can only be generated for OPEN cycles.');
+            throw new ValidationException('Form penilaian hanya dapat digenerate untuk siklus berstatus OPEN.');
         }
 
         $db              = \Config\Database::connect();
@@ -78,7 +78,7 @@ class AppraisalGeneratorServices extends BaseServices
             ->getResultArray();
 
         if (empty($employees)) {
-            throw new BusinessException('No active employees found to generate appraisals.');
+            throw new BusinessException('Tidak ada karyawan aktif yang ditemukan untuk digenerate.');
         }
 
         $generatedCount = 0;
@@ -135,7 +135,7 @@ class AppraisalGeneratorServices extends BaseServices
                     }
 
                     if (empty($schema['sections'])) {
-                        throw new ValidationException("Template ID {$templateId} tidak memiliki struktur schema_json yang valid.");
+                        throw new ValidationException("Template #{$templateId} tidak memiliki struktur form yang valid.");
                     }
 
                     $validatedTemplates[$templateId] = true;
@@ -171,7 +171,7 @@ class AppraisalGeneratorServices extends BaseServices
 
                 if ($db->transStatus() === false) {
                     $db->transRollback();
-                    throw new DatabaseException("Failed transaction for employee ID {$employeeId}");
+                    throw new DatabaseException("Gagal menyimpan form penilaian untuk karyawan #{$employeeId}.");
                 }
 
                 $db->transCommit();

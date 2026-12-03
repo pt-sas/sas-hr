@@ -161,13 +161,13 @@ class AppraisalTemplate extends BaseController
 
                     // Pure single-line Status badge (matching filter & AppraisalCycle style)
                     if ($isDraft) {
-                        $statusCol = '<center><span class="badge badge-warning px-2 py-1">Draft</span></center>';
+                        $statusCol = '<center><span class="badge badge-warning px-2 py-1">DRAFT</span></center>';
                     } elseif ($isPublished) {
-                        $statusCol = '<center><span class="badge badge-success px-2 py-1">Published</span></center>';
+                        $statusCol = '<center><span class="badge badge-success px-2 py-1">PUBLISHED</span></center>';
                     } elseif ($isArchived) {
-                        $statusCol = '<center><span class="badge badge-secondary px-2 py-1">Archived</span></center>';
+                        $statusCol = '<center><span class="badge badge-secondary px-2 py-1">ARCHIVED</span></center>';
                     } else {
-                        $statusCol = '<center><span class="badge badge-light px-2 py-1">' . esc(ucfirst(strtolower((string) $status))) . '</span></center>';
+                        $statusCol = '<center><span class="badge badge-light px-2 py-1">' . esc(mb_strtoupper((string) $status, 'UTF-8')) . '</span></center>';
                     }
 
                     // Version column with lock indicator when referenced by appraisals

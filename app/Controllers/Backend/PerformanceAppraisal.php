@@ -657,7 +657,7 @@ class PerformanceAppraisal extends BaseController
 
             return $this->response->setJSON(message('error', false, $result['message']));
         } catch (\Throwable $e) {
-            return $this->response->setJSON(message('error', false, '[PerformanceAppraisal::nudge] ' . $e->getMessage()));
+            return $this->response->setJSON(message('error', false, $e->getMessage()));
         }
     }
 

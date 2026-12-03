@@ -60,12 +60,10 @@ class AppraisalCycleServices extends BaseServices
         $preview         = $generator->previewBatchForCycle($cycleId);
         $summary         = $preview['summary'] ?? [];
         $conflictCount   = (int) ($summary['template_conflict'] ?? 0);
-        $conflictSamples = (array) ($summary['conflict_samples'] ?? []);
         $readyCount      = (int) ($summary['ready'] ?? 0);
 
         if ($conflictCount > 0) {
-            $detail = !empty($conflictSamples) ? ' Contoh: ' . implode('; ', $conflictSamples) : '';
-            throw new BusinessException("Tidak dapat membuka siklus: Terdapat {$conflictCount} karyawan yang mengalami konflik template (skor spesifisitas seri). Selesaikan konflik scope template terlebih dahulu.{$detail}");
+            throw new BusinessException("Tidak dapat membuka siklus: Terdapat {$conflictCount} karyawan yang cocok dengan lebih dari satu template. Periksa pengaturan target template terlebih dahulu.");
         }
         if ($readyCount <= 0) {
             throw new BusinessException('Tidak dapat membuka siklus: Tidak ada karyawan yang siap dirilis. Pastikan terdapat template PUBLISHED yang cocok dan atasan langsung terdata.');
