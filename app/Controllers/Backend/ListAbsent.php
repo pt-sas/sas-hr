@@ -83,18 +83,43 @@ class ListAbsent extends BaseController
             $list = $this->datatable->getDatatables($table, $select, $order, $sort, $search, [], $where);
 
             // TODO : Preparing data before looping
-            // Get All Submission and Stored in array
             $dateStart = date('Y-m-d', strtotime($dateRange[0]));
             $dateEnd = date('Y-m-d', strtotime($dateRange[1]));
+
+            $docTypeUnplanned = [
+                100001,
+                100002,
+                100004,
+                100008,
+                100006,
+                100010,
+                100011,
+                100012,
+                100013
+            ];
+
+            // Get All Submission and Stored in array
             $whereClause = "DATE(v_all_submission.date) BETWEEN '{$dateStart}' AND '{$dateEnd}'";
             $whereClause .= " AND v_all_submission.isagree IN ('{$this->LINESTATUS_Disetujui}', '{$this->LINESTATUS_Approval}', '{$this->LINESTATUS_Realisasi_Atasan}', '{$this->LINESTATUS_Realisasi_HRD}')";
             $whereClause .= " AND v_all_submission.docstatus IN ('{$this->DOCSTATUS_Completed}', '{$this->DOCSTATUS_Inprogress}')";
-            $whereClause .= " AND v_all_submission.submissiontype IN (" . implode(", ", array_merge($this->Form_Satu_Hari, $this->Form_Setengah_Hari)) . ")";
-            $allSubmission = [];
+            $whereClause .= " AND v_all_submission.submissiontype IN (" . implode(", ", $docTypeUnplanned) . ")";
+            $allSubmissionUnplanned = [];
 
             foreach ($mAbsent->getAllSubmission($whereClause)->getResult() as $val) {
                 $dateKey = date('Y-m-d', strtotime($val->date));
-                $allSubmission[$val->md_employee_id][$dateKey] = $val;
+                $allSubmissionUnplanned[$val->md_employee_id][$dateKey] = $val;
+            }
+
+            // Get All Submission Planned
+            $whereClause = "DATE(v_all_submission.date) BETWEEN '{$dateStart}' AND '{$dateEnd}'";
+            $whereClause .= " AND v_all_submission.isagree IN ('{$this->LINESTATUS_Disetujui}', '{$this->LINESTATUS_Approval}', '{$this->LINESTATUS_Realisasi_Atasan}', '{$this->LINESTATUS_Realisasi_HRD}')";
+            $whereClause .= " AND v_all_submission.docstatus IN ('{$this->DOCSTATUS_Completed}', '{$this->DOCSTATUS_Inprogress}')";
+            $whereClause .= " AND v_all_submission.submissiontype IN (100003, 100005, 100007, 100008, 100009)";
+            $allSubmissionPlanned = [];
+
+            foreach ($mAbsent->getAllSubmission($whereClause)->getResult() as $val) {
+                $dateKey = date('Y-m-d', strtotime($val->date));
+                $allSubmissionPlanned[$val->md_employee_id][$dateKey] = $val;
             }
 
             // Get All Attendance and Stored in array
@@ -140,13 +165,17 @@ class ListAbsent extends BaseController
 
                     if (in_array($date, $holiday)) continue;
 
+                    if (isset($allSubmissionPlanned[$emp->md_employee_id][$date])) continue;
+
                     $dateInterval = getDatesFromRange($date, $today, $holiday, 'Y-m-d H:i:s', 'all', $daysOff);
                     $totalInterval = count($dateInterval);
+
+                    $news = isset($allNews[$emp->md_employee_id][$date]) ? $allNews[$emp->md_employee_id][$date] : null;
 
                     if (
                         !isset($allAttendance[$emp->md_employee_id][$date]) &&
                         $totalInterval > $rule->max &&
-                        (!isset($allSubmission[$emp->md_employee_id][$date]) || !isset($allNews[$emp->md_employee_id][$date]))
+                        (!isset($allSubmissionUnplanned[$emp->md_employee_id][$date]) || is_null($news))
                     ) {
                         $row = [];
                         $ID = $emp->md_employee_id;
