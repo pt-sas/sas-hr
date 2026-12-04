@@ -99,7 +99,7 @@
     </div>
 </div>
 
-<?php if ($displayMode === 'edit' && ! empty($appraisal->reviewer_comment) && $curSt === \App\Models\M_Appraisal::STATUS_DRAFT_EVALUATOR): ?>
+<?php if ($displayMode === 'edit' && ! empty($appraisal->reviewer_comment) && $curSt === \App\Models\M_Appraisal::STATUS_PENILAIAN): ?>
     <div class="ap-kickback">
         <div class="ap-kickback-icon"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></div>
         <div>

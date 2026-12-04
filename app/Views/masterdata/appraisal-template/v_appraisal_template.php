@@ -12,7 +12,7 @@
         <thead>
             <tr>
                 <th>ID</th>
-                <th style="width: 60px;">No</th>
+                <th class="text-center" style="width: 1%;">No</th>
                 <th>Cabang</th>
                 <th>Divisi</th>
                 <th>Level</th>
@@ -37,6 +37,13 @@
         word-break: break-word;
         overflow-wrap: anywhere;
         vertical-align: middle;
+    }
+
+    .tb_display th:nth-child(1),
+    .tb_display td:nth-child(1) {
+        width: 1% !important;
+        white-space: nowrap !important;
+        text-align: center;
     }
 
     .tb_display th:nth-child(7),
@@ -356,10 +363,10 @@
                                 if (typeof reloadTable === 'function') reloadTable();
 
                                 // Automatically open the newly created draft version in the editor!
-                                if (newId && typeof Edit === 'function') {
+                                if (newId && typeof window.tplEdit === 'function') {
                                     setTimeout(function () {
-                                        Edit(newId);
-                                    }, 400);
+                                        window.tplEdit(newId);
+                                    }, 300);
                                 }
                             } else {
                                 Swal.fire('Gagal Duplikasi', (res && res[0] && res[0].message) || res.message || 'Gagal membuat versi baru.', 'error');

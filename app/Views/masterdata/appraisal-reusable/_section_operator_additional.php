@@ -1,4 +1,5 @@
 <?php
+    helper('appraisal_view');
     $displayMode = $display_mode ?? 'edit';
     $userMode    = $user_mode ?? '';
 
@@ -7,33 +8,11 @@
         $isHr        = ! empty($is_hr_intervened);
         $singleItems = $single_items ?? [];
     } else {
-        $sections = $template_snapshot['sections'] ?? [];
-        $items    = $template_snapshot['items'] ?? [];
-
-        $itemsBySection = [];
-        foreach ($items as $item) {
-            $secId = (int) ($item['md_appraisal_section_id'] ?? 0);
-            $itemsBySection[$secId][] = $item;
-        }
-
-        $singleSections = [];
-        foreach ($sections as $sec) {
-            if (strtoupper($sec['section_type'] ?? '') === 'SINGLE_CHECKLIST') {
-                $singleSections[] = $sec;
-            }
-        }
-
+        $sections    = $template_snapshot['sections'] ?? [];
         $singleItems = [];
-        foreach ($singleSections as $sSec) {
-            $secId = (int) $sSec['md_appraisal_section_id'];
-            foreach ($itemsBySection[$secId] ?? [] as $it) {
-                $singleItems[] = $it;
-            }
-        }
-
-        if (empty($singleItems) && ! empty($items)) {
-            foreach ($items as $it) {
-                if (strtoupper($it['input_type'] ?? '') === 'SINGLE_CHECKLIST') {
+        foreach ($sections as $sec) {
+            if (strtoupper((string) ($sec['type'] ?? '')) === 'SINGLE_CHECKLIST') {
+                foreach ($sec['items'] ?? [] as $it) {
                     $singleItems[] = $it;
                 }
             }
@@ -126,8 +105,11 @@
                                 </td>
                                 <td class="text-center align-middle">
                                     <?php if ($isHr): ?>
+                                        <?php $hrBaseChecked = $isReviewed ? $reviewerChecked : $evalChecked; ?>
                                         <?php if ($hrChecked): ?>
                                             <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                        <?php elseif ($hrBaseChecked): ?>
+                                            <span style="color: #dc2626; font-weight: 800; font-size: 13px; background: #fef2f2; border: 1.5px solid #fecaca; padding: 3px 10px; border-radius: 4px;">&times;</span>
                                         <?php else: ?>
                                             <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                         <?php endif; ?>
@@ -159,21 +141,14 @@
                     <?php if (! empty($singleItems)): ?>
                         <?php foreach ($singleItems as $idx => $item): ?>
                             <?php
-                                $itemId    = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id'] ?? ($idx + 1));
-                                $title     = ! empty($item['title']) ? $item['title'] : ('Kriteria ' . ($idx + 1));
+                                $itemId    = (int) ($item['id'] ?? ($idx + 1));
+                                $title     = ! empty($item['parameter']) ? $item['parameter'] : ('Kriteria ' . ($idx + 1));
                                 $resp      = $responses_by_item_id[$itemId] ?? null;
                                 $isChecked = false;
                                 $otherText = '';
 
                                 if ($resp) {
-                                    $activePayload = [];
-                                    if ($displayMode === 'readonly' && ! empty($resp->reviewer_response)) {
-                                        $activePayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                    } elseif ($userMode === 'REVIEWER' && ! empty($resp->reviewer_response)) {
-                                        $activePayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                    } elseif (! empty($resp->evaluator_response)) {
-                                        $activePayload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                                    }
+                                    $activePayload = appraisal_resolve_active_payload($resp, $displayMode, $userMode);
 
                                     if (isset($activePayload['boolean_value'])) {
                                         $isChecked = in_array(strtoupper((string) $activePayload['boolean_value']), ['Y', '1', 'TRUE'], true);

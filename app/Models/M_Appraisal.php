@@ -17,10 +17,10 @@ class M_Appraisal extends Model
         'md_employee_id',
         'snapshot_division_id',
         'snapshot_position_id',
+        'snapshot_levelling_id',
         'snapshot_branch_id',
         'snapshot_evaluator_id',
         'snapshot_reviewer_id',
-        'template_snapshot',
         'final_score',
         'rating',
         'evaluator_comment',
@@ -43,12 +43,6 @@ class M_Appraisal extends Model
     public const STATUS_REVIEW           = 'REVIEW';
     public const STATUS_SUBMIT_REVIEW    = 'SUBMIT_REVIEW';
     public const STATUS_FINAL            = 'FINAL';
-
-    // Backward-compatibility aliases
-    public const STATUS_DRAFT_EVALUATOR     = self::STATUS_PENILAIAN;
-    public const STATUS_SUBMITTED_EVALUATOR = self::STATUS_SUBMIT_PENILAIAN;
-    public const STATUS_PENDING_ACK         = self::STATUS_SUBMIT_REVIEW;
-    public const STATUS_FINALIZED           = self::STATUS_FINAL;
 
     /**
      * Standardized human-readable status labels across all appraisal views.
@@ -97,8 +91,8 @@ class M_Appraisal extends Model
     }
 
     /**
-     * Resolve cycle stage (2..6) from a joined appraisal+cycle row using date-only (Y-m-d) comparison,
-     * matching AppraisalCycle::getCurrentStage() semantics.
+     * Resolve cycle stage (1..6) from a joined appraisal+cycle row by delegating to
+     * Entities\AppraisalCycle::getCurrentStage() as the single source of truth.
      */
     public static function resolveCycleStageFromRow(array $row, ?string $currentDate = null): ?int
     {
@@ -106,30 +100,8 @@ class M_Appraisal extends Model
             return null;
         }
 
-        $today = strtotime($currentDate ?: date('Y-m-d'));
-        $fill  = !empty($row['deadline_filling']) ? strtotime($row['deadline_filling']) : null;
-        $rev   = !empty($row['deadline_review']) ? strtotime($row['deadline_review']) : null;
-        $read  = !empty($row['deadline_reading']) ? strtotime($row['deadline_reading']) : null;
-        $over  = !empty($row['deadline_override']) ? strtotime($row['deadline_override']) : null;
-        $end   = !empty($row['end_date']) ? strtotime($row['end_date']) : null;
-
-        if ($fill && $today <= $fill) {
-            return 2;
-        }
-        if ($rev && $today <= $rev) {
-            return 3;
-        }
-        if ($read && $today <= $read) {
-            return 4;
-        }
-        if ($over && $today <= $over) {
-            return 5;
-        }
-        if ($end && $today > $end) {
-            return 6;
-        }
-
-        return null;
+        $cycle = new \App\Entities\AppraisalCycle($row);
+        return $cycle->getCurrentStage($currentDate);
     }
 
     /**
@@ -248,7 +220,7 @@ class M_Appraisal extends Model
             $this->setDataJoin('md_division d', 'd.md_division_id = ' . $this->table . '.snapshot_division_id', 'left'),
             $this->setDataJoin('md_branch b', 'b.md_branch_id = ' . $this->table . '.snapshot_branch_id', 'left'),
             $this->setDataJoin('md_position p', 'p.md_position_id = ' . $this->table . '.snapshot_position_id', 'left'),
-            $this->setDataJoin('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left'),
+            $this->setDataJoin('md_levelling l', 'l.md_levelling_id = ' . $this->table . '.snapshot_levelling_id', 'left'),
             $this->setDataJoin('md_appraisal_cycle c', 'c.md_appraisal_cycle_id = ' . $this->table . '.md_appraisal_cycle_id', 'left'),
             $this->setDataJoin('md_employee eval', 'eval.md_employee_id = ' . $this->table . '.snapshot_evaluator_id', 'left'),
             $this->setDataJoin('md_employee rev', 'rev.md_employee_id = ' . $this->table . '.snapshot_reviewer_id', 'left'),

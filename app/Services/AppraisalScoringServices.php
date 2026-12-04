@@ -53,46 +53,46 @@ class AppraisalScoringServices extends BaseServices
             return $appraisal;
         }
 
-        // Decode JSON template snapshot to match item definitions & weights
-        $snapshot = is_string($appraisal->template_snapshot) 
-            ? json_decode($appraisal->template_snapshot, true) 
-            : $appraisal->template_snapshot;
-        $snapshot = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        // Resolve immutable compact template schema via md_appraisal_template_id
+        $schema = AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal);
 
-        $itemsById = [];
-        if (! empty($snapshot['items'])) {
-            foreach ($snapshot['items'] as $item) {
-                $itemId = $item['md_appraisal_template_item_id'] ?? $item['template_item_id'] ?? null;
-                if ($itemId) {
-                    $itemsById[(int) $itemId] = $item;
-                }
-            }
-        }
-
-        $sectionsById = [];
-        if (! empty($snapshot['sections'])) {
-            foreach ($snapshot['sections'] as $sec) {
-                $secId = $sec['md_appraisal_section_id'] ?? null;
-                if ($secId) {
-                    $sectionsById[(int) $secId] = $sec;
-                }
-            }
-        }
-
-        // Determine if scored items in sections have zero/unspecified weights and need equal distribution
-        $sectionItemWeights = [];
-        foreach ($snapshot['items'] ?? [] as $it) {
-            $sId = (int) ($it['md_appraisal_section_id'] ?? 0);
-            $inType = strtoupper($it['input_type'] ?? 'SCORE');
-            if ($inType === 'SCORE' || $inType === 'WEIGHTED_CHECKLIST') {
-                $sectionItemWeights[$sId][] = (float) ($it['weight'] ?? 0);
-            }
-        }
+        $itemsById                = [];
+        $sectionsById             = [];
         $sectionNeedsEqualWeights = [];
-        foreach ($sectionItemWeights as $sId => $wList) {
-            $sumW = array_sum($wList);
-            if ($sumW <= 0) {
-                $sectionNeedsEqualWeights[$sId] = true;
+
+        foreach ($schema['sections'] ?? [] as $sIdx => $sec) {
+            $secId     = (int) ($sec['id'] ?? ($sIdx + 1));
+            $secType   = strtoupper((string) ($sec['type'] ?? 'SCORE'));
+            $secItems  = (array) ($sec['items'] ?? []);
+            $secWeight = 0.0;
+            $scoredW   = [];
+
+            foreach ($secItems as $it) {
+                $itemId = (int) ($it['id'] ?? 0);
+                $bobot  = (float) ($it['bobot'] ?? 0);
+                $secWeight += $bobot;
+
+                if ($secType === 'SCORE' || $secType === 'WEIGHTED_CHECKLIST') {
+                    $scoredW[] = $bobot;
+                }
+
+                if ($itemId > 0) {
+                    $itemsById[$itemId] = [
+                        'section_id' => $secId,
+                        'type'       => $secType,
+                        'bobot'      => $bobot,
+                    ];
+                }
+            }
+
+            $sectionsById[$secId] = [
+                'id'     => $secId,
+                'type'   => $secType,
+                'weight' => $secWeight,
+            ];
+
+            if (! empty($scoredW) && array_sum($scoredW) <= 0) {
+                $sectionNeedsEqualWeights[$secId] = true;
             }
         }
 
@@ -111,9 +111,9 @@ class AppraisalScoringServices extends BaseServices
                 continue;
             }
 
-            $secId = (int) ($itemDef['md_appraisal_section_id'] ?? 0);
-            $rawWeight = (float) ($itemDef['weight'] ?? 0);
-            $inputType = strtoupper($itemDef['input_type'] ?? 'SCORE');
+            $secId        = (int) ($itemDef['section_id'] ?? 0);
+            $rawWeight    = (float) ($itemDef['bobot'] ?? 0);
+            $inputType    = strtoupper((string) ($itemDef['type'] ?? 'SCORE'));
             $isScoredType = ($inputType === 'SCORE' || $inputType === 'WEIGHTED_CHECKLIST');
 
             if ($isScoredType && ($rawWeight <= 0 || ! empty($sectionNeedsEqualWeights[$secId]))) {
@@ -124,27 +124,22 @@ class AppraisalScoringServices extends BaseServices
 
             $score = $resp->score !== null ? (float) $resp->score : null;
 
-            // If score is not yet set in normalized column, check Reviewer or evaluator payload
+            // If score is not yet set in normalized column, check HR, Reviewer, or Evaluator payload
             if ($score === null) {
-                if (! empty($resp->reviewer_response)) {
-                    $reviewerPayload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                    if (isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
-                        $score = (float) $reviewerPayload['score'];
-                    } elseif (! empty($reviewerPayload['action_scores']) && is_array($reviewerPayload['action_scores'])) {
-                        $validActs = array_filter($reviewerPayload['action_scores'], 'is_numeric');
-                        if (! empty($validActs)) {
-                            $score = array_sum($validActs) / count($validActs);
-                        }
+                foreach (['hr_response', 'reviewer_response', 'evaluator_response'] as $field) {
+                    if (empty($resp->{$field})) {
+                        continue;
                     }
-                }
-                if ($score === null && ! empty($resp->evaluator_response)) {
-                    $evalPayload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                    if (isset($evalPayload['score']) && $evalPayload['score'] !== '') {
-                        $score = (float) $evalPayload['score'];
-                    } elseif (! empty($evalPayload['action_scores']) && is_array($evalPayload['action_scores'])) {
-                        $validActs = array_filter($evalPayload['action_scores'], 'is_numeric');
+                    $payload = is_string($resp->{$field}) ? json_decode($resp->{$field}, true) : $resp->{$field};
+                    if (isset($payload['score']) && $payload['score'] !== '') {
+                        $score = (float) $payload['score'];
+                        break;
+                    }
+                    if (! empty($payload['action_scores']) && is_array($payload['action_scores'])) {
+                        $validActs = array_filter($payload['action_scores'], 'is_numeric');
                         if (! empty($validActs)) {
                             $score = array_sum($validActs) / count($validActs);
+                            break;
                         }
                     }
                 }
@@ -217,7 +212,7 @@ class AppraisalScoringServices extends BaseServices
         }
 
         helper('appraisal_view');
-        $isOperator = appraisal_is_operator($snapshot);
+        $isOperator = appraisal_is_operator($schema);
 
         if ($isOperator) {
             $finalScore = round($totalDirectWeightedScore, 2);
@@ -229,7 +224,7 @@ class AppraisalScoringServices extends BaseServices
             $finalScore = round($unweightedScoresSum / $unweightedScoresCount, 2);
         }
 
-        $ratingScale = $snapshot['config']['rating_scale'] ?? null;
+        $ratingScale = $schema['config']['rating_scale'] ?? null;
         $rating      = $this->determineRatingLabel($finalScore, $ratingScale, $isOperator);
 
         // Update appraisal header
@@ -258,17 +253,17 @@ class AppraisalScoringServices extends BaseServices
 
         try {
 
-        $appraisal = $this->appraisalModel->find($appraisalId);
-        $snapshot  = ($appraisal && ! empty($appraisal->template_snapshot))
-            ? (is_string($appraisal->template_snapshot) ? json_decode($appraisal->template_snapshot, true) : $appraisal->template_snapshot)
-            : [];
-        $snapshot  = AppraisalTemplateServices::expandSchema(is_array($snapshot) ? $snapshot : []);
+        $appraisal    = $this->appraisalModel->find($appraisalId);
+        $schema       = $appraisal ? AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal) : [];
         $itemsDefById = [];
-        if (! empty($snapshot['items'])) {
-            foreach ($snapshot['items'] as $itemDef) {
-                $tId = (int) ($itemDef['md_appraisal_template_item_id'] ?? $itemDef['template_item_id'] ?? 0);
+        foreach ($schema['sections'] ?? [] as $sec) {
+            $secType = strtoupper((string) ($sec['type'] ?? 'SCORE'));
+            foreach ($sec['items'] ?? [] as $it) {
+                $tId = (int) ($it['id'] ?? 0);
                 if ($tId > 0) {
-                    $itemsDefById[$tId] = $itemDef;
+                    $itemsDefById[$tId] = [
+                        'type' => $secType,
+                    ];
                 }
             }
         }
@@ -302,7 +297,7 @@ class AppraisalScoringServices extends BaseServices
                 continue;
             }
 
-            $inputType    = strtoupper($itemDef['input_type'] ?? 'SCORE');
+            $inputType    = strtoupper((string) ($itemDef['type'] ?? 'SCORE'));
             $isBoolean    = ($inputType === 'BOOLEAN' || $inputType === 'SINGLE_CHECKLIST' || isset($row['boolean_value']) || isset($row['checked_actions']));
 
             // Extract numeric score only for scored items
@@ -386,24 +381,6 @@ class AppraisalScoringServices extends BaseServices
      */
     protected function normalizeCheckedActions(array $raw): array
     {
-        $hasYorN = false;
-        foreach ($raw as $v) {
-            if (in_array(strtoupper((string) $v), ['Y', 'N'], true)) {
-                $hasYorN = true;
-                break;
-            }
-        }
-
-        if ($hasYorN) {
-            $indices = [];
-            foreach ($raw as $k => $v) {
-                if (in_array(strtoupper((string) $v), ['Y', '1', 'TRUE'], true)) {
-                    $indices[] = (int) $k;
-                }
-            }
-            return array_values($indices);
-        }
-
         return array_values(array_map('intval', array_filter($raw, 'is_numeric')));
     }
 

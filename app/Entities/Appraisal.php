@@ -23,10 +23,10 @@ class Appraisal extends Entity
         'md_employee_id'           => 'integer',
         'snapshot_division_id'     => 'integer',
         'snapshot_position_id'     => 'integer',
+        'snapshot_levelling_id'    => '?integer',
         'snapshot_branch_id'       => '?integer',
         'snapshot_evaluator_id'    => 'integer',
         'snapshot_reviewer_id'     => '?integer',
-        'template_snapshot'        => 'json-array', // Automatically cast JSON snapshot to array
         'final_score'              => '?float',
         'created_by'               => 'integer',
         'updated_by'               => 'integer',

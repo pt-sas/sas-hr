@@ -509,11 +509,11 @@ class Template
         $canAcknowledge   = $isDirectEmployee || $isDuta;
         $canHrOverride    = $isAdmin && !$isDirectEmployee && !$isDuta && $cycleStage === 5;
 
-        if ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_DRAFT_EVALUATOR && ($roleTab === 'EVALUATOR' || (int) ($row['snapshot_evaluator_id'] ?? 0) === $empId || ($isAdmin && $roleTab !== 'EMPLOYEE'))) {
+        if ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_PENILAIAN && ($roleTab === 'EVALUATOR' || (int) ($row['snapshot_evaluator_id'] ?? 0) === $empId || ($isAdmin && $roleTab !== 'EMPLOYEE'))) {
             $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="Isi Penilaian"><i class="fas fa-edit text-primary"></i></a>';
         } elseif ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_REVIEW && ($roleTab === 'REVIEWER' || (int) ($row['snapshot_reviewer_id'] ?? 0) === $empId || ($isAdmin && $roleTab !== 'EMPLOYEE'))) {
             $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="Review Peninjau"><i class="fas fa-user-check text-info"></i></a>';
-        } elseif ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_PENDING_ACK && ($canAcknowledge || $canHrOverride)) {
+        } elseif ($isCycleOpen && $canUpdate && $status === M_Appraisal::STATUS_SUBMIT_REVIEW && ($canAcknowledge || $canHrOverride)) {
             // Intervensi HR is strictly AFTER pembacaan (Stage 5)
             if ($canHrOverride) {
                 $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="Edit Penilaian"><i class="fas fa-edit text-primary"></i></a>';
@@ -524,7 +524,7 @@ class Template
                 }
                 $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" title="' . $ttdTitle . '"><i class="fas fa-signature text-warning"></i></a>';
             }
-        } elseif ($status === M_Appraisal::STATUS_FINALIZED) {
+        } elseif ($status === M_Appraisal::STATUS_FINAL) {
             $actions .= '<a class="btn btn-sm" href="' . base_url('sas/penilaian/complete/' . $id) . '" title="Rapor Kinerja"><i class="fas fa-file-alt text-success"></i></a>';
         } else {
             $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'VIEW\')" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
@@ -563,11 +563,11 @@ class Template
         $nudgeTargetId = $nudgeTargetMap[$appStatus] ?? 0;
         $canNudge      = $isAdmin
             && $cycleStatus !== 'CLOSED'
-            && $appStatus !== M_Appraisal::STATUS_FINALIZED
+            && $appStatus !== M_Appraisal::STATUS_FINAL
             && $nudgeTargetId > 0;
 
         $actions = '<div class="d-flex align-items-center justify-content-center" style="gap: 4px;">';
-        if ($appStatus !== M_Appraisal::STATUS_FINALIZED) {
+        if ($appStatus !== M_Appraisal::STATUS_FINAL) {
             // Pending / Active: Nudge (HR/Admin only, actionable stages) + Preview Form
             if ($canNudge) {
                 $actions .= '<button type="button" class="btn btn-sm" onclick="window.nudgeAppraisal(' . $id . ', \'' . esc(addslashes($employeeName)) . '\')" data-toggle="tooltip" title="Kirim Pengingat (Nudge)"><i class="fas fa-bell text-warning"></i></button>';
@@ -610,6 +610,7 @@ class Template
             $actions .= '<a class="btn btn-sm" onclick="window.cycProgress(\'' . $id . '\')" title="Monitoring Progres"><i class="fas fa-chart-line text-primary"></i></a>';
             $actions .= '<a class="btn btn-sm" onclick="window.cycPreviewBlast(\'' . $id . '\')" title="Daftar Karyawan"><i class="fas fa-users text-info"></i></a>';
             if ($canUpdate) {
+                $actions .= '<a class="btn btn-sm" onclick="window.cycSync(\'' . $id . '\')" title="Sinkronisasi Karyawan Belum Terbuat"><i class="fas fa-sync-alt text-warning"></i></a>';
                 $actions .= '<a class="btn btn-sm" onclick="window.cycClose(\'' . $id . '\')" title="Tutup Siklus"><i class="fas fa-lock text-danger"></i></a>';
             }
         } else {
@@ -635,10 +636,10 @@ class Template
         $actionBtns = '';
         if ($isDraft) {
             if ($canUpdate) {
-                $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" id="' . $id . '" title="Edit Template"><i class="fas fa-edit text-info"></i></a>';
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\')" id="' . $id . '" title="Edit Template"><i class="fas fa-edit text-info"></i></a>';
                 $actionBtns .= '<a class="btn btn-sm" onclick="window.tplPublish(\'' . $id . '\')" title="Publish Template"><i class="fas fa-check-circle text-success"></i></a>';
             } else {
-                $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'CO\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
             }
             if ($canDelete) {
                 $actionBtns .= '<a class="btn btn-sm" onclick="Destroy(\'' . $id . '\')" title="Hapus Draft"><i class="fas fa-trash-alt text-danger"></i></a>';
@@ -646,16 +647,16 @@ class Template
         } elseif ($isPublished) {
             if (!$inUse) {
                 if ($canUpdate) {
-                    $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\')" id="' . $id . '" title="Edit Template (Belum Pernah Digunakan)"><i class="fas fa-edit text-info"></i></a>';
+                    $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\')" id="' . $id . '" title="Edit Template (Belum Pernah Digunakan)"><i class="fas fa-edit text-info"></i></a>';
                     $actionBtns .= '<a class="btn btn-sm" onclick="window.tplUnpublish(\'' . $id . '\')" title="Batalkan Publish (Kembalikan ke Draft)"><i class="fas fa-undo text-warning"></i></a>';
                 } else {
-                    $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'CO\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
+                    $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="CO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
                 }
                 if ($canDelete) {
                     $actionBtns .= '<a class="btn btn-sm" onclick="Destroy(\'' . $id . '\')" title="Hapus Template (Belum Pernah Digunakan)"><i class="fas fa-trash-alt text-danger"></i></a>';
                 }
             } else {
-                $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'CO\')" id="' . $id . '" data-status="CO" title="Lihat Detail (Terkunci: ' . $usageCount . ' Penilaian)"><i class="fas fa-eye text-info"></i></a>';
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="CO" title="Lihat Detail (Terkunci: ' . $usageCount . ' Penilaian)"><i class="fas fa-eye text-info"></i></a>';
                 if ($canUpdate) {
                     $actionBtns .= '<a class="btn btn-sm" onclick="window.tplClone(\'' . $id . '\')" title="Buat Versi Baru (Draft)"><i class="fas fa-code-branch text-warning"></i></a>';
                     $actionBtns .= '<a class="btn btn-sm" onclick="window.tplArchive(\'' . $id . '\')" title="Nonaktifkan / Arsipkan Template (Terkunci)"><i class="fas fa-power-off text-secondary"></i></a>';
@@ -663,12 +664,11 @@ class Template
             }
         } else {
             // ARCHIVED or others
-            $actionBtns .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'VO\')" id="' . $id . '" data-status="VO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
-            if ($inUse) {
-                if ($canUpdate) {
-                    $actionBtns .= '<a class="btn btn-sm" onclick="window.tplActivate(\'' . $id . '\')" title="Aktifkan Kembali Template (Published)"><i class="fas fa-check-circle text-success"></i></a>';
-                }
-            } elseif ($canDelete) {
+            $actionBtns .= '<a class="btn btn-sm" onclick="window.tplEdit(\'' . $id . '\', \'VIEW\')" id="' . $id . '" data-status="VO" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
+            if ($canUpdate) {
+                $actionBtns .= '<a class="btn btn-sm" onclick="window.tplActivate(\'' . $id . '\')" title="Aktifkan Kembali Template (Published)"><i class="fas fa-check-circle text-success"></i></a>';
+            }
+            if (!$inUse && $canDelete) {
                 $actionBtns .= '<a class="btn btn-sm" onclick="Destroy(\'' . $id . '\')" title="Hapus Template (Belum Pernah Digunakan)"><i class="fas fa-trash-alt text-danger"></i></a>';
             }
         }

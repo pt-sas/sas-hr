@@ -3,7 +3,9 @@
 namespace App\Controllers\Backend;
 
 use App\Controllers\BaseController;
+use App\Exceptions\NotFoundException;
 use App\Models\M_AppraisalTemplate;
+use App\Services\AppraisalTemplateResolverServices;
 use App\Services\AppraisalTemplateServices;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\RequestInterface;
@@ -131,54 +133,27 @@ class AppraisalTemplateMapping extends BaseController
 
         $scoping = is_array($post['scoping'] ?? null) ? $post['scoping'] : $post;
 
-        $branchIds    = $this->normalizeIdList($scoping['branch_ids'] ?? $scoping['md_branch_id'] ?? []);
-        $divisionIds  = $this->normalizeIdList($scoping['division_ids'] ?? $scoping['md_division_id'] ?? []);
-        $levellingIds = $this->normalizeIdList($scoping['levelling_ids'] ?? $scoping['md_levelling_id'] ?? $scoping['leveling_ids'] ?? []);
-        $positionIds  = $this->normalizeIdList($scoping['position_ids'] ?? $scoping['md_position_id'] ?? []);
+        $idsByKey = [
+            'branch_ids'    => $this->normalizeIdList($scoping['branch_ids'] ?? []),
+            'division_ids'  => $this->normalizeIdList($scoping['division_ids'] ?? []),
+            'levelling_ids' => $this->normalizeIdList($scoping['levelling_ids'] ?? []),
+            'position_ids'  => $this->normalizeIdList($scoping['position_ids'] ?? []),
+        ];
 
         $userId = (int) ($this->access->getSessionUser() ?? 0);
-        $now    = date('Y-m-d H:i:s');
-
-        $this->db->transBegin();
 
         try {
-            $idsByKey = [
-                'branch_ids'    => $branchIds,
-                'division_ids'  => $divisionIds,
-                'levelling_ids' => $levellingIds,
-                'position_ids'  => $positionIds,
-            ];
+            $templateService = new AppraisalTemplateServices();
+            $templateService->syncTemplateScoping($templateId, $idsByKey, $userId);
 
-            foreach (AppraisalTemplateServices::SCOPE_TABLES as $key => $cfg) {
-                $this->db->table($cfg['table'])->where('md_appraisal_template_id', $templateId)->delete();
-                foreach ($idsByKey[$key] ?? [] as $scopeId) {
-                    $this->db->table($cfg['table'])->insert([
-                        'md_appraisal_template_id' => $templateId,
-                        $cfg['fk']                 => $scopeId,
-                        'isactive'                 => 'Y',
-                        'created_by'               => $userId,
-                        'updated_by'               => $userId,
-                        'created_at'               => $now,
-                        'updated_at'               => $now,
-                    ]);
-                }
-            }
-
-            if ($this->db->transStatus() === false) {
-                $this->db->transRollback();
-                return $this->response->setJSON(message('error', false, 'Gagal menyimpan target scoping template.'));
-            }
-
-            $this->db->transCommit();
             return $this->response->setJSON(message('success', true, notification('updated')));
         } catch (Exception $e) {
-            $this->db->transRollback();
             return $this->response->setJSON(message('error', false, $e->getMessage()));
         }
     }
 
     /**
-     * Resolve active template across the 4 scope mapping tables
+     * Resolve active PUBLISHED template across the 4 scope mapping tables
      */
     public function resolve()
     {
@@ -188,69 +163,10 @@ class AppraisalTemplateMapping extends BaseController
         $positionId  = (int) ($this->request->getVar('position_id') ?? $this->request->getVar('md_position_id') ?? 0);
 
         try {
-            $candidates = $this->db->table('md_appraisal_template')
-                ->select('md_appraisal_template_id, template_code, title, version')
-                ->where('isactive', 'Y')
-                ->orderBy('version', 'DESC')
-                ->orderBy('md_appraisal_template_id', 'DESC')
-                ->get()
-                ->getResultArray();
-
-            $candidateIds = array_column($candidates, 'md_appraisal_template_id');
-            $scopesByTpl  = [];
-            if (! empty($candidateIds)) {
-                foreach (AppraisalTemplateServices::SCOPE_TABLES as $cfg) {
-                    $rows = $this->db->table($cfg['table'])
-                        ->select("md_appraisal_template_id, {$cfg['fk']} AS scope_id")
-                        ->whereIn('md_appraisal_template_id', $candidateIds)
-                        ->where('isactive', 'Y')
-                        ->get()->getResultArray();
-                    foreach ($rows as $sr) {
-                        $scopesByTpl[(int) $sr['md_appraisal_template_id']][$cfg['type']][] = (int) $sr['scope_id'];
-                    }
-                }
-            }
-
-            $bestMatch = null;
-            $bestScore = -1;
-
-            foreach ($candidates as $tpl) {
-                $tplId         = (int) $tpl['md_appraisal_template_id'];
-                $tplScopes     = $scopesByTpl[$tplId] ?? [];
-                $tplBranches   = $tplScopes['BRANCH'] ?? [];
-                $tplDivisions  = $tplScopes['DIVISION'] ?? [];
-                $tplLevellings = $tplScopes['LEVELLING'] ?? [];
-                $tplPositions  = $tplScopes['POSITION'] ?? [];
-
-                // If a template specifies targets in a dimension, the requested ID must match
-                if (! empty($tplPositions) && ($positionId <= 0 || ! in_array($positionId, $tplPositions, true))) {
-                    continue;
-                }
-                if (! empty($tplLevellings) && ($levellingId <= 0 || ! in_array($levellingId, $tplLevellings, true))) {
-                    continue;
-                }
-                if (! empty($tplDivisions) && ($divisionId <= 0 || ! in_array($divisionId, $tplDivisions, true))) {
-                    continue;
-                }
-                if (! empty($tplBranches) && ($branchId <= 0 || ! in_array($branchId, $tplBranches, true))) {
-                    continue;
-                }
-
-                // Specificity score: Position (8) > Levelling (4) > Division (2) > Branch (1) > Global (0)
-                $score = (! empty($tplPositions) ? 8 : 0)
-                    + (! empty($tplLevellings) ? 4 : 0)
-                    + (! empty($tplDivisions) ? 2 : 0)
-                    + (! empty($tplBranches) ? 1 : 0);
-
-                if ($score > $bestScore) {
-                    $bestScore = $score;
-                    $bestMatch = $tpl;
-                }
-            }
-
-            if (! $bestMatch) {
-                return $this->response->setJSON(message('error', false, 'Tidak ada template aktif yang cocok dengan kriteria target.'));
-            }
+            $resolver  = new AppraisalTemplateResolverServices();
+            $resolved  = $resolver->resolveTemplateDetails($branchId, $divisionId, $levellingId, $positionId, false);
+            $bestMatch = $resolved['template'];
+            $bestScore = $resolved['score'];
 
             return $this->response->setJSON([
                 'status'  => true,
@@ -268,6 +184,8 @@ class AppraisalTemplateMapping extends BaseController
                     'specificity_score'        => $bestScore,
                 ],
             ]);
+        } catch (NotFoundException $e) {
+            return $this->response->setJSON(message('error', false, 'Tidak ada template aktif yang cocok dengan kriteria target.'));
         } catch (Exception $e) {
             return $this->response->setJSON(message('error', false, $e->getMessage()));
         }
@@ -283,22 +201,14 @@ class AppraisalTemplateMapping extends BaseController
             return $this->response->setJSON(message('error', false, 'ID template tidak valid.'));
         }
 
-        $this->db->transBegin();
+        $userId = (int) ($this->access->getSessionUser() ?? 0);
 
         try {
-            foreach (AppraisalTemplateServices::SCOPE_TABLES as $cfg) {
-                $this->db->table($cfg['table'])->where('md_appraisal_template_id', $templateId)->delete();
-            }
+            $templateService = new AppraisalTemplateServices();
+            $templateService->syncTemplateScoping($templateId, [], $userId);
 
-            if ($this->db->transStatus() === false) {
-                $this->db->transRollback();
-                return $this->response->setJSON(message('error', false, 'Gagal menghapus target scoping template.'));
-            }
-
-            $this->db->transCommit();
             return $this->response->setJSON(message('success', true, notification('deleted')));
         } catch (Exception $e) {
-            $this->db->transRollback();
             return $this->response->setJSON(message('error', false, $e->getMessage()));
         }
     }

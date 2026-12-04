@@ -906,6 +906,7 @@ $routes->group('sas', ['filter' => 'auth'], function ($routes) {
 
     // Status Lifecycle Actions
     $routes->post('siklus-penilaian/open/(:any)', 'Backend\AppraisalCycle::open/$1');
+    $routes->post('siklus-penilaian/sync/(:any)', 'Backend\AppraisalCycle::sync/$1');
     $routes->post('siklus-penilaian/close/(:any)', 'Backend\AppraisalCycle::close/$1');
 
     // Preview Blast & Progress Monitoring

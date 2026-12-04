@@ -1197,19 +1197,19 @@ function initAppraisalDashboard() {
         Swal.fire({
             title: 'Kirim Pengingat?',
             html: 'Kirim notifikasi pengingat broadcast untuk ' + targetTitle + ' ke pemegang tugas saat ini?',
-            icon: 'question',
+            type: 'question',
             showCancelButton: true,
             confirmButtonColor: '#ffad46',
             cancelButtonColor: '#adb5bd',
             confirmButtonText: '<i class="fas fa-bell mr-1"></i> Ya, Kirim Pengingat',
             cancelButtonText: 'Batal'
         }).then(function (result) {
-            if (result.isConfirmed) {
+            if (result.value) {
                 Swal.fire({
                     title: 'Memproses...',
                     text: 'Memasukkan pesan pengingat ke antrean broadcast...',
                     allowOutsideClick: false,
-                    didOpen: function () {
+                    onBeforeOpen: function () {
                         Swal.showLoading();
                     }
                 });
@@ -1228,7 +1228,7 @@ function initAppraisalDashboard() {
 
                         if (isOk) {
                             Swal.fire({
-                                icon: 'success',
+                                type: 'success',
                                 title: 'Berhasil',
                                 text: msg,
                                 timer: 2500,
@@ -1236,7 +1236,7 @@ function initAppraisalDashboard() {
                             });
                         } else {
                             Swal.fire({
-                                icon: 'warning',
+                                type: 'warning',
                                 title: 'Perhatian',
                                 text: msg
                             });
@@ -1244,7 +1244,7 @@ function initAppraisalDashboard() {
                     },
                     error: function (xhr) {
                         Swal.fire({
-                            icon: 'error',
+                            type: 'error',
                             title: 'Gagal',
                             text: 'Terjadi kesalahan sistem saat mengirim pengingat.'
                         });

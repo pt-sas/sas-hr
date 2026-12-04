@@ -5,6 +5,7 @@ namespace App\Controllers\Backend;
 use App\Controllers\BaseController;
 use App\Entities\AppraisalTemplate as AppraisalTemplateEntity;
 use App\Models\M_AppraisalTemplate;
+use App\Services\AppraisalGeneratorServices;
 use App\Services\AppraisalTemplateServices;
 use App\Models\M_Employee;
 use CodeIgniter\HTTP\RequestInterface;
@@ -160,13 +161,13 @@ class AppraisalTemplate extends BaseController
 
                     // Pure single-line Status badge (matching filter & AppraisalCycle style)
                     if ($isDraft) {
-                        $statusCol = '<center><span class="badge badge-warning px-2 py-1">Draft</span></center>';
+                        $statusCol = '<center><span class="badge badge-warning px-2 py-1">DRAFT</span></center>';
                     } elseif ($isPublished) {
-                        $statusCol = '<center><span class="badge badge-success px-2 py-1">Published</span></center>';
+                        $statusCol = '<center><span class="badge badge-success px-2 py-1">PUBLISHED</span></center>';
                     } elseif ($isArchived) {
-                        $statusCol = '<center><span class="badge badge-secondary px-2 py-1">Archived</span></center>';
+                        $statusCol = '<center><span class="badge badge-secondary px-2 py-1">ARCHIVED</span></center>';
                     } else {
-                        $statusCol = '<center><span class="badge badge-light px-2 py-1">' . esc(ucfirst(strtolower((string) $status))) . '</span></center>';
+                        $statusCol = '<center><span class="badge badge-light px-2 py-1">' . esc(mb_strtoupper((string) $status, 'UTF-8')) . '</span></center>';
                     }
 
                     // Version column with lock indicator when referenced by appraisals
@@ -177,10 +178,10 @@ class AppraisalTemplate extends BaseController
 
                     $row[] = $ID;
                     $row[] = $number;
-                    $row[] = $branchName;
-                    $row[] = $divisionName;
-                    $row[] = $levelName;
-                    $row[] = $positionName;
+                    $row[] = mb_strtoupper((string) $branchName, 'UTF-8');
+                    $row[] = mb_strtoupper((string) $divisionName, 'UTF-8');
+                    $row[] = mb_strtoupper((string) $levelName, 'UTF-8');
+                    $row[] = mb_strtoupper((string) $positionName, 'UTF-8');
                     $row[] = $templateCode;
                     $row[] = $versionCol;
                     $row[] = $statusCol;
@@ -216,83 +217,85 @@ class AppraisalTemplate extends BaseController
     }
 
     /**
-     * Create / Update Header & Both Line Item Tabs
+     * Create / Update Appraisal Template via direct JSON payload
      */
     public function create()
     {
         if ($this->request->getMethod(true) === 'POST') {
             try {
-                $post = (array) $this->request->getVar();
-
-                // 1. Decode unified payload from form submission
-                $payload = json_decode((string) ($post['payload'] ?? ''), true);
+                // 1. Accept direct application/json body (with fallback to legacy form payload)
+                $payload = $this->request->getJSON(true);
                 if (!is_array($payload)) {
-                    return $this->response->setJSON(message('error', false, 'Payload template tidak valid.'));
+                    $post    = (array) $this->request->getVar();
+                    $payload = json_decode((string) ($post['payload'] ?? ''), true);
+                }
+                if (!is_array($payload)) {
+                    return $this->response->setJSON([
+                        'status'  => false,
+                        'message' => 'Payload template tidak valid.',
+                    ]);
                 }
 
-                // Determine whether this is an edit or new record:
-                // The unified payload explicitly contains md_appraisal_template_id when updating an existing record.
-                // If empty or <= 0, it is strictly a new record creation.
-                $id = !empty($payload['md_appraisal_template_id']) && (int) $payload['md_appraisal_template_id'] > 0
-                    ? (int) $payload['md_appraisal_template_id']
-                    : null;
+                $rawId = $payload['id'] ?? $payload['md_appraisal_template_id'] ?? null;
+                $id    = !empty($rawId) && (int) $rawId > 0 ? (int) $rawId : null;
 
-                // 2. Immutability Check (Zero-Usage Immunity)
+                // 2. Immutability Check (Draft / Unused-Published & Zero-Usage Immunity)
                 if (!empty($id)) {
                     $existing = $this->model->find($id);
-                    if ($existing && ! $existing->isDraft()) {
-                        $inUse = $this->templateService->isTemplateInUse((int) $id);
-                        if ($inUse) {
-                            return $this->response->setJSON(message('error', false, 'Template ini sudah digunakan oleh data penilaian karyawan aktif sehingga tidak dapat diubah secara langsung. Silakan buat Versi Baru.'));
-                        }
+                    if ($existing && ((! $existing->isDraft() && ! $existing->isPublished()) || $this->templateService->isTemplateInUse((int) $id))) {
+                        return $this->response->setJSON([
+                            'status'  => false,
+                            'message' => 'Template yang sudah dipublish, diarsipkan, atau digunakan oleh data penilaian tidak dapat diubah secara langsung. Silakan buat Versi Baru.',
+                        ]);
                     }
                 }
 
                 // 3. Centralized validation via Config\Validation ($appraisal_template)
                 $validationData = [
-                    'template_code' => $payload['template_code'] ?? ($post['template_code'] ?? null),
-                    'title'         => $payload['title'] ?? ($post['title'] ?? null),
-                    'description'   => $payload['description'] ?? ($post['description'] ?? null),
+                    'template_code' => $payload['template_code'] ?? null,
+                    'title'         => $payload['title'] ?? null,
+                    'description'   => $payload['description'] ?? null,
                 ];
 
                 $this->validation->reset();
                 if (!$this->validation->run($validationData, 'appraisal_template')) {
-                    return $this->response->setJSON($this->field->errorValidation($this->model->table, $validationData));
+                    $errors = $this->validation->getErrors();
+                    return $this->response->setJSON([
+                        'status'  => false,
+                        'message' => reset($errors) ?: 'Validasi template gagal.',
+                        'errors'  => $errors,
+                    ]);
                 }
 
-                // 4. Persist template, scoping, sections, and items via Service layer
+                // 4. Persist template, scoping, and normalized schema_json via Service layer
                 $userId     = (int) $this->access->getSessionUser();
-                $templateId = $this->templateService->saveTemplate($payload, $userId, !empty($id) ? (int) $id : null);
+                $templateId = $this->templateService->saveTemplate($payload, $userId, $id);
 
-                $response = message('success', true, notification(!empty($id) ? 'updated' : 'insert'), ['id' => $templateId]);
+                return $this->response->setJSON([
+                    'status'  => true,
+                    'message' => notification(!empty($id) ? 'updated' : 'insert'),
+                    'data'    => ['id' => $templateId],
+                ]);
             } catch (\Exception $e) {
-                $response = message('error', false, $e->getMessage());
+                return $this->response->setJSON([
+                    'status'  => false,
+                    'message' => $e->getMessage(),
+                ]);
             }
-
-            return $this->response->setJSON($response);
         }
     }
 
     /**
-     * Fetch Record Details for View / Edit Modal Auto-fill
+     * Fetch Record Details as direct JSON (header + scoping + raw schema_json)
      */
     public function show($id = null)
     {
         if ($this->request->isAJAX()) {
             try {
-                $list = $this->model->where($this->model->primaryKey, $id)->findAll();
+                $record = $this->model->find($id);
 
-                if (!empty($list)) {
-                    $title = method_exists($list[0], 'getTitle')
-                        ? $list[0]->getTitle()
-                        : ($list[0]->title ?? 'Detail Template Appraisal');
-
-                    $fieldHeader = new \App\Entities\Table();
-                    $fieldHeader->setTitle($title);
-                    $fieldHeader->setTable($this->model->table);
-                    $fieldHeader->setList($list);
-
-                    // Scoping from the 4 mapping tables (id + name for Select2)
+                if (!empty($record)) {
+                    // Scoping from the 4 mapping tables (id + text for Select2)
                     $scoping = [];
                     foreach (AppraisalTemplateServices::SCOPE_TABLES as $key => $cfg) {
                         $fk = $cfg['fk'];
@@ -304,41 +307,41 @@ class AppraisalTemplate extends BaseController
                             ->get()->getResultArray();
                     }
 
-                    // Sections with nested items from schema_json
-                    $record = $list[0];
+                    // Raw DB schema_json directly (no expand/re-nest round-trip)
                     $schema = is_string($record->schema_json ?? null)
                         ? (json_decode($record->schema_json, true) ?: [])
                         : ((array) ($record->schema_json ?? []));
 
-                    $sections = [];
-                    if (!empty($schema['sections'])) {
-                        $expanded = AppraisalTemplateServices::expandSchema($schema, $record);
-                        $itemsBySec = [];
-                        foreach ($expanded['items'] as $it) {
-                            $itemsBySec[(int) $it['md_appraisal_section_id']][] = $it;
-                        }
-                        $sections = $expanded['sections'];
-                        foreach ($sections as &$sec) {
-                            $sec['items'] = $itemsBySec[(int) $sec['md_appraisal_section_id']] ?? [];
-                        }
-                        unset($sec);
-                    }
-
-                    $result = [
-                        'header'   => $this->field->store($fieldHeader),
-                        'scoping'  => $scoping,
-                        'sections' => $sections,
-                    ];
-
-                    $response = message('success', true, $result);
-                } else {
-                    $response = message('error', false, 'Template Appraisal tidak ditemukan.');
+                    return $this->response->setJSON([
+                        'status' => true,
+                        'data'   => [
+                            'id'            => (int) $record->md_appraisal_template_id,
+                            'template_code' => (string) ($record->template_code ?? ''),
+                            'title'         => (string) ($record->title ?? ''),
+                            'description'   => (string) ($record->description ?? ''),
+                            'version'       => (int) ($record->version ?? 1),
+                            'status'        => (string) ($record->status ?? M_AppraisalTemplate::STATUS_DRAFT),
+                            'isactive'      => (string) ($record->isactive ?? 'Y'),
+                            'target_group'  => (string) ($record->target_group ?? 'PERMANENT'),
+                            'in_use'        => $this->templateService->isTemplateInUse((int) $record->md_appraisal_template_id),
+                            'scoping'       => $scoping,
+                            'schema'        => [
+                                'sections' => is_array($schema['sections'] ?? null) ? $schema['sections'] : [],
+                            ],
+                        ],
+                    ]);
                 }
-            } catch (\Exception $e) {
-                $response = message('error', false, $e->getMessage());
-            }
 
-            return $this->response->setJSON($response);
+                return $this->response->setJSON([
+                    'status'  => false,
+                    'message' => 'Template Appraisal tidak ditemukan.',
+                ]);
+            } catch (\Exception $e) {
+                return $this->response->setJSON([
+                    'status'  => false,
+                    'message' => $e->getMessage(),
+                ]);
+            }
         }
     }
 
@@ -522,22 +525,31 @@ class AppraisalTemplate extends BaseController
                 $positionIds  = $this->normalizeIdArray($loadedScopes['position_ids'] ?? []);
             }
 
+            $minTenureMonths = 6;
+            $today           = date('Y-m-d');
+            $cutoffDate      = date('Y-m-d', strtotime("-{$minTenureMonths} months"));
+
             $builder = $this->db->table('md_employee e')
-                ->select('e.md_employee_id, e.nik, e.fullname, e.superior_id, '
-                    . 'b.name AS branch_name, d.name AS division_name, '
-                    . 'l.name AS level_name, p.name AS position_name, '
-                    . 'sup.fullname AS evaluator_name, rev.fullname AS reviewer_name')
-                ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id', 'left')
+                ->select(
+                    'e.md_employee_id, e.nik, e.fullname, e.md_levelling_id, e.superior_id, '
+                    . "GROUP_CONCAT(DISTINCT b.name ORDER BY b.name SEPARATOR ', ') AS branch_name, "
+                    . "GROUP_CONCAT(DISTINCT d.name ORDER BY d.name SEPARATOR ', ') AS division_name, "
+                    . 'l.name AS level_name, p.name AS position_name'
+                )
+                ->join('md_employee_branch eb', "eb.md_employee_id = e.md_employee_id AND eb.isactive = 'Y'", 'left')
                 ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-                ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id', 'left')
+                ->join('md_employee_division ed', "ed.md_employee_id = e.md_employee_id AND ed.isactive = 'Y'", 'left')
                 ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
                 ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
                 ->join('md_position p', 'p.md_position_id = e.md_position_id', 'left')
-                ->join('md_employee sup', 'sup.md_employee_id = e.superior_id', 'left')
-                ->join('md_employee rev', 'rev.md_employee_id = sup.superior_id', 'left')
+                ->join('md_status s', 's.md_status_id = e.md_status_id', 'left')
                 ->where('e.isactive', 'Y')
+                ->whereIn('UPPER(s.name)', ['PERMANENT', 'KONTRAK'])
                 ->where('(l.name IS NULL OR UPPER(l.name) != "DIREKSI")')
-                ->where('(e.resigndate IS NULL OR e.resigndate > CURDATE() OR CAST(e.resigndate AS CHAR) = "0000-00-00")');
+                ->where('(e.resigndate IS NULL OR e.resigndate > CURDATE() OR CAST(e.resigndate AS CHAR) = "0000-00-00")')
+                ->where('e.registerdate IS NOT NULL')
+                ->where("CAST(e.registerdate AS CHAR) != '0000-00-00'")
+                ->where('e.registerdate <=', $cutoffDate);
 
             if (!empty($branchIds)) {
                 $builder->whereIn('eb.md_branch_id', $branchIds);
@@ -547,26 +559,51 @@ class AppraisalTemplate extends BaseController
             }
             if (!empty($levellingIds)) {
                 $builder->whereIn('e.md_levelling_id', $levellingIds);
+            } else {
+                // Global template defaults to PERMANENT target_group — exclude OPERATOR levelling to match resolver
+                $opRows = $this->db->table('md_levelling')
+                    ->select('md_levelling_id')
+                    ->where('UPPER(name)', 'OPERATOR')
+                    ->where('isactive', 'Y')
+                    ->get()
+                    ->getResultArray();
+                $opIds = array_values(array_filter(array_map('intval', array_column($opRows, 'md_levelling_id'))));
+                $opIds = ! empty($opIds) ? $opIds : [100006];
+                $opList = implode(',', $opIds);
+                $builder->where("(e.md_levelling_id IS NULL OR e.md_levelling_id NOT IN ({$opList}))");
             }
             if (!empty($positionIds)) {
                 $builder->whereIn('e.md_position_id', $positionIds);
             }
 
-            $list = $builder->orderBy('e.fullname', 'ASC')->get()->getResultArray();
+            $list = $builder
+                ->groupBy('e.md_employee_id, e.nik, e.fullname, e.md_levelling_id, e.superior_id, l.name, p.name')
+                ->orderBy('e.fullname', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            // Reuse shared in-memory hierarchy lookup from AppraisalGeneratorServices
+            [$empMap, $managerLevelId] = AppraisalGeneratorServices::buildHierarchyLookup($this->db);
 
             $data = [];
             $no   = 1;
             foreach ($list as $row) {
+                $hier      = AppraisalGeneratorServices::resolveHierarchyFromMap((int) $row['md_employee_id'], $empMap, $managerLevelId, (int) ($row['superior_id'] ?? 0), $today);
+                $evalId    = (int) ($hier['manager_id'] ?? 0);
+                $revId     = (int) ($hier['reviewer_id'] ?? 0);
+                $evalName  = ($evalId > 0 && isset($empMap[$evalId])) ? (string) ($empMap[$evalId]['fullname'] ?? '') : '';
+                $revName   = ($revId > 0 && isset($empMap[$revId])) ? (string) ($empMap[$revId]['fullname'] ?? '') : '';
+
                 $data[] = [
                     'no'             => $no++,
                     'nik'            => $row['nik'] ?? '-',
                     'employee_name'  => !empty($row['fullname']) ? mb_strtoupper($row['fullname'], 'UTF-8') : '-',
-                    'branch_name'    => $row['branch_name'] ?? 'Pusat / Semua Cabang',
-                    'division_name'  => $row['division_name'] ?? 'Semua Divisi',
-                    'position_name'  => $row['position_name'] ?? '-',
-                    'level_name'     => $row['level_name'] ?? '-',
-                    'evaluator_name' => !empty($row['evaluator_name']) ? mb_strtoupper($row['evaluator_name'], 'UTF-8') : '(Belum ditentukan)',
-                    'reviewer_name'  => !empty($row['reviewer_name']) ? mb_strtoupper($row['reviewer_name'], 'UTF-8') : '-',
+                    'branch_name'    => mb_strtoupper((string) ($row['branch_name'] ?? 'Pusat / Semua Cabang'), 'UTF-8'),
+                    'division_name'  => mb_strtoupper((string) ($row['division_name'] ?? 'Semua Divisi'), 'UTF-8'),
+                    'position_name'  => mb_strtoupper((string) ($row['position_name'] ?? '-'), 'UTF-8'),
+                    'level_name'     => mb_strtoupper((string) ($row['level_name'] ?? '-'), 'UTF-8'),
+                    'evaluator_name' => $evalName !== '' ? mb_strtoupper($evalName, 'UTF-8') : '(Belum ditentukan)',
+                    'reviewer_name'  => $revName !== '' ? mb_strtoupper($revName, 'UTF-8') : '-',
                 ];
             }
 
@@ -622,10 +659,10 @@ class AppraisalTemplate extends BaseController
                     $version       = (int) ($payload['version'] ?? 1);
                     $targetGroup   = strtoupper((string) ($payload['target_group'] ?? 'PERMANENT'));
 
-                    $rawSections = (array) ($payload['sections'] ?? []);
+                    $rawSections = (array) ($payload['schema']['sections'] ?? $payload['sections'] ?? []);
                     if (empty($payload['target_group'])) {
                         foreach ($rawSections as $rawSec) {
-                            $st = strtoupper((string) ($rawSec['section_type'] ?? $rawSec['type'] ?? ''));
+                            $st = strtoupper((string) ($rawSec['type'] ?? $rawSec['section_type'] ?? ''));
                             if ($st === 'WEIGHTED_CHECKLIST' || $st === 'SINGLE_CHECKLIST') {
                                 $targetGroup = 'OPERATOR';
                                 break;
@@ -633,10 +670,8 @@ class AppraisalTemplate extends BaseController
                         }
                     }
 
-                    $schema   = AppraisalTemplateServices::compactSchema($rawSections, $targetGroup);
-                    $expanded = AppraisalTemplateServices::expandSchema($schema);
-                    $sections = $expanded['sections'];
-                    $items    = $expanded['items'];
+                    $schema   = AppraisalTemplateServices::normalizeSchema(['sections' => $rawSections], $targetGroup);
+                    $sections = $schema['sections'];
                 }
             } elseif ($templateId > 0) {
                 // Existing saved template preview
@@ -653,14 +688,11 @@ class AppraisalTemplate extends BaseController
                     : ((array) ($tpl->schema_json ?? []));
 
                 if (!empty($schema['sections'])) {
-                    $expanded    = AppraisalTemplateServices::expandSchema($schema, $tpl);
-                    $sections    = $expanded['sections'];
-                    $items       = $expanded['items'];
-                    $targetGroup = strtoupper((string) ($expanded['template']['target_group'] ?? $targetGroup));
+                    $sections = array_values((array) $schema['sections']);
                 }
             }
 
-            // Snapshot format consumed by form_appraisal components
+            // Compact schema format consumed directly by form_appraisal components
             $templateSnapshot = [
                 'template' => [
                     'title'         => $templateTitle,
@@ -669,7 +701,6 @@ class AppraisalTemplate extends BaseController
                     'target_group'  => $targetGroup,
                 ],
                 'sections' => $sections,
-                'items'    => $items,
             ];
 
             // Simulated appraisal payload for VIEW mode

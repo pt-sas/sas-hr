@@ -240,8 +240,23 @@ class AppraisalCycle extends Entity
         if ($override && $today <= $override) {
             return 5; // Masa Tenggang HR
         }
-        // If past override deadline or at/past end date
-        return 6; // Finalisasi
+        // Explicitly past override deadline or past cycle end date -> Finalisasi
+        if (($override && $today > $override) || ($end && $today > $end)) {
+            return 6; // Finalisasi
+        }
+
+        // Still within cycle end_date (or no end_date) with optional intermediate deadlines left NULL
+        if ($read) {
+            return 5; // Past reading deadline, override deadline omitted -> HR grace window until end_date
+        }
+        if ($rev) {
+            return 4; // Past review deadline, reading deadline omitted -> reading window until end_date
+        }
+        if ($fill) {
+            return 3; // Past filling deadline, review deadline omitted -> review window until end_date
+        }
+
+        return 2; // Active filling window when all intermediate deadlines are omitted
     }
 
     /**

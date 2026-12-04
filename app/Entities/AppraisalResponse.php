@@ -53,9 +53,10 @@ class AppraisalResponse extends Entity
     }
 
     /**
-     * Helper to retrieve value from HR (hr_response) payload
+     * Helper to retrieve value from HR (hr_response) payload.
+     * Named getIntervensiResponse (not getHrResponse) to avoid colliding with CI4 Entity::__get('hr_response') + json-array cast.
      */
-    public function getHrResponse(?string $key = null, $default = null)
+    public function getIntervensiResponse(?string $key = null, $default = null)
     {
         $payload = is_string($this->attributes['hr_response'] ?? null)
             ? json_decode($this->attributes['hr_response'], true)

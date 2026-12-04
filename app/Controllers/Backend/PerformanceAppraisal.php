@@ -291,11 +291,11 @@ class PerformanceAppraisal extends BaseController
 
                 $divisionGroups[$div]['total']++;
 
-                if ($st === M_Appraisal::STATUS_DRAFT_EVALUATOR) {
+                if ($st === M_Appraisal::STATUS_PENILAIAN) {
                     $draftEvaluator++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['penilaian']++;
-                } elseif ($st === M_Appraisal::STATUS_SUBMITTED_EVALUATOR) {
+                } elseif ($st === M_Appraisal::STATUS_SUBMIT_PENILAIAN) {
                     $submittedEvaluator++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['submit_penilaian']++;
@@ -303,11 +303,11 @@ class PerformanceAppraisal extends BaseController
                     $reviewReviewer++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['review_reviewer']++;
-                } elseif ($st === M_Appraisal::STATUS_PENDING_ACK) {
+                } elseif ($st === M_Appraisal::STATUS_SUBMIT_REVIEW) {
                     $pendingAck++;
                     $divisionGroups[$div]['in_progress']++;
                     $divisionGroups[$div]['pending_ack']++;
-                } elseif ($st === M_Appraisal::STATUS_FINALIZED) {
+                } elseif ($st === M_Appraisal::STATUS_FINAL) {
                     $finalized++;
                     $divisionGroups[$div]['finalized']++;
 
@@ -543,10 +543,10 @@ class PerformanceAppraisal extends BaseController
                 $cycleTitle   = $val['cycle_title'] ?? '-';
                 $cycleStatus  = $val['cycle_status'] ?? 'OPEN';
                 $empName      = !empty($val['employee_name']) ? mb_strtoupper($val['employee_name'], 'UTF-8') : '-';
-                $posName      = $val['position_name'] ?? '-';
-                $levelName    = $val['level_name'] ?? '-';
-                $divName      = $val['division_name'] ?? '-';
-                $branchName   = $val['branch_name'] ?? '';
+                $posName      = !empty($val['position_name']) ? mb_strtoupper($val['position_name'], 'UTF-8') : '-';
+                $levelName    = !empty($val['level_name']) ? mb_strtoupper($val['level_name'], 'UTF-8') : '-';
+                $divName      = !empty($val['division_name']) ? mb_strtoupper($val['division_name'], 'UTF-8') : '-';
+                $branchName   = !empty($val['branch_name']) ? mb_strtoupper($val['branch_name'], 'UTF-8') : '';
                 $nik          = $val['nik'] ?? '-';
 
                 // Cycle Column
@@ -657,7 +657,7 @@ class PerformanceAppraisal extends BaseController
 
             return $this->response->setJSON(message('error', false, $result['message']));
         } catch (\Throwable $e) {
-            return $this->response->setJSON(message('error', false, '[PerformanceAppraisal::nudge] ' . $e->getMessage()));
+            return $this->response->setJSON(message('error', false, $e->getMessage()));
         }
     }
 

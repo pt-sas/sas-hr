@@ -15,7 +15,7 @@
                         <div class="row no-gutters divide-cols">
                             
                             <!-- Total Karyawan -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 kpi-card-clickable" data-kpi-filter="" title="Tampilkan semua karyawan" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4">
                                 <span class="d-block text-muted font-weight-bold text-uppercase mb-1" style="font-size: 10.5px; letter-spacing: 0.5px;">
                                     Total Target
                                 </span>
@@ -26,7 +26,7 @@
                             </div>
 
                             <!-- Siap Distribusi -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 border-left kpi-card-clickable" data-kpi-filter="READY" title="Filter karyawan siap rilis" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4 border-left">
                                 <div class="d-flex align-items-center mb-1">
                                     <span class="status-dot bg-success mr-1"></span>
                                     <span class="text-muted font-weight-bold text-uppercase" style="font-size: 10.5px; letter-spacing: 0.5px;">
@@ -40,22 +40,22 @@
                             </div>
 
                             <!-- Missing Template -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 border-left kpi-card-clickable" data-kpi-filter="MISSING_TEMPLATE" title="Filter karyawan tanpa template" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4 border-left">
                                 <div class="d-flex align-items-center mb-1">
                                     <span class="status-dot bg-warning mr-1"></span>
                                     <span class="text-muted font-weight-bold text-uppercase" style="font-size: 10.5px; letter-spacing: 0.5px;">
                                         Tanpa Template
                                     </span>
                                 </div>
-                                <div class="d-flex align-items-baseline">
+                                <div class="d-flex align-items-baseline flex-wrap">
                                     <span class="h3 font-weight-bold text-warning mb-0" id="blast_kpi_missing_tpl">0</span>
                                     <small class="text-muted ml-1" style="font-size: 11px;">butuh mapping</small>
-                                    <small class="badge badge-danger ml-2 kpi-sub-filter d-none" id="blast_kpi_incomplete_badge" data-kpi-filter="INCOMPLETE" title="Filter karyawan tanpa template & atasan" style="font-size: 10px; cursor: pointer;"></small>
+                                    <small class="badge badge-danger ml-2 d-none" id="blast_kpi_incomplete_badge" style="font-size: 10px;"></small>
                                 </div>
                             </div>
 
                             <!-- Missing Evaluator -->
-                            <div class="col-6 col-md-3 p-3 px-md-4 border-left kpi-card-clickable" data-kpi-filter="MISSING_EVALUATOR" title="Filter karyawan tanpa atasan langsung" style="cursor: pointer;">
+                            <div class="col-6 col-md-3 p-3 px-md-4 border-left">
                                 <div class="d-flex align-items-center mb-1">
                                     <span class="status-dot bg-danger mr-1"></span>
                                     <span class="text-muted font-weight-bold text-uppercase" style="font-size: 10.5px; letter-spacing: 0.5px;">
@@ -70,6 +70,14 @@
 
                         </div>
                     </div>
+                </div>
+
+                <!-- Persistent Status Notice (avoids .alert so Process.min.js never auto-dismisses it) -->
+                <div class="blast-notice blast-notice--info mb-3" id="blast_alert_status" role="status" aria-live="polite">
+                    <div class="blast-notice__icon" id="blast_alert_icon">
+                        <i class="fas fa-info-circle"></i>
+                    </div>
+                    <div class="blast-notice__body" id="blast_alert_text"></div>
                 </div>
 
                 <!-- Filter Section -->
@@ -111,6 +119,131 @@
         border-radius: 50%;
         display: inline-block;
     }
+
+    /* Persistent notice banner (intentionally avoids .alert class) */
+    .blast-notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        border-left-width: 4px;
+        background: #f8fafc;
+        color: #1e293b;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+    .blast-notice__icon {
+        flex: 0 0 auto;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        margin-top: 1px;
+    }
+    .blast-notice__body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .blast-notice__title {
+        font-weight: 700;
+        font-size: 13.5px;
+        margin-bottom: 4px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .blast-notice__list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .blast-notice__item {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        font-size: 12.75px;
+    }
+    .blast-notice__dot {
+        flex: 0 0 auto;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        position: relative;
+        top: -1px;
+    }
+    .blast-notice__dot--danger { background: #dc2626; }
+    .blast-notice__dot--warning { background: #d97706; }
+    .blast-notice__dot--info { background: #2563eb; }
+    .blast-notice__action {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 9px;
+        font-size: 11.5px;
+        font-weight: 600;
+        border-radius: 999px;
+        border: 1px solid #fca5a5;
+        background: #ffffff;
+        color: #b91c1c;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .blast-notice__action:hover {
+        background: #fee2e2;
+        border-color: #f87171;
+        color: #991b1b;
+    }
+
+    .blast-notice--danger {
+        background: #fef2f2;
+        border-color: #fecaca;
+        border-left-color: #dc2626;
+        color: #7f1d1d;
+    }
+    .blast-notice--danger .blast-notice__icon {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+    .blast-notice--warning {
+        background: #fffbeb;
+        border-color: #fde68a;
+        border-left-color: #d97706;
+        color: #78350f;
+    }
+    .blast-notice--warning .blast-notice__icon {
+        background: #fef3c7;
+        color: #d97706;
+    }
+    .blast-notice--info {
+        background: #eff6ff;
+        border-color: #bfdbfe;
+        border-left-color: #2563eb;
+        color: #1e3a8a;
+    }
+    .blast-notice--info .blast-notice__icon {
+        background: #dbeafe;
+        color: #2563eb;
+    }
+    .blast-notice--success {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        border-left-color: #059669;
+        color: #065f46;
+    }
+    .blast-notice--success .blast-notice__icon {
+        background: #d1fae5;
+        color: #059669;
+    }
+
     @media (max-width: 767.98px) {
         .divide-cols > div:nth-child(2) {
             border-left: 1px solid #e2e8f0 !important;

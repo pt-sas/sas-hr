@@ -9,6 +9,7 @@
                             <select class="form-control select2-blast" id="blast_filter_readiness" name="readiness_status" style="width: 100%;">
                                 <option value="">Semua Status Kesiapan</option>
                                 <option value="READY">Siap Rilis</option>
+                                <option value="TEMPLATE_CONFLICT">Konflik Template</option>
                                 <option value="TEMPLATE_DRAFT">Template Draft</option>
                                 <option value="ALREADY_GENERATED">Sudah Digenerate</option>
                                 <option value="MISSING_TEMPLATE">Tanpa Template</option>

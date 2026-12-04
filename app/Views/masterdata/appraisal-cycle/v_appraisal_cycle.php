@@ -105,7 +105,64 @@
     };
 
     // =========================================================================
-    // 2. CLOSE CYCLE (Tutup Siklus)
+    // 2. SYNC OPEN CYCLE (Generate Karyawan yang Terlewat)
+    // =========================================================================
+    window.cycSync = function (id) {
+        if (!id || id <= 0) return;
+
+        Swal.fire({
+            title: 'Sinkronisasi Karyawan?',
+            text: 'Sistem akan membuat form penilaian hanya untuk karyawan aktif yang belum memiliki form pada siklus ini. Form yang sudah ada tidak akan diubah.',
+            type: 'info',
+            showCancelButton: true,
+            confirmButtonColor: '#ffad46',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: '<i class="fas fa-sync-alt mr-1"></i> Ya, Sinkronisasi',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (result.value) {
+                Swal.fire({
+                    title: 'Menyinkronkan Form...',
+                    text: 'Memeriksa karyawan yang belum terdistribusi.',
+                    allowOutsideClick: false,
+                    onBeforeOpen: function () {
+                        Swal.showLoading();
+                    }
+                });
+
+                $.ajax({
+                    url: CURRENT_URL + '/sync/' + id,
+                    type: 'POST',
+                    dataType: 'JSON',
+                    data: {
+                        <?= csrf_token() ?>: '<?= csrf_hash() ?>'
+                    },
+                    success: function (res) {
+                        if (res && res[0] && res[0].success) {
+                            Swal.fire({
+                                title: 'Sinkronisasi Selesai',
+                                text: res[0].message || 'Sinkronisasi karyawan berhasil.',
+                                type: 'success'
+                            });
+                            if (typeof reloadTable === 'function') reloadTable();
+                        } else {
+                            var errMsg = (res && res[0] && res[0].message) ? res[0].message : 'Gagal menyinkronkan siklus.';
+                            Swal.fire('Gagal', errMsg, 'error');
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        var msg = (xhr.responseJSON && xhr.responseJSON[0] && xhr.responseJSON[0].message)
+                            ? xhr.responseJSON[0].message
+                            : 'Terjadi kesalahan sistem (' + error + ').';
+                        Swal.fire('Error', msg, 'error');
+                    }
+                });
+            }
+        });
+    };
+
+    // =========================================================================
+    // 3. CLOSE CYCLE (Tutup Siklus)
     // =========================================================================
     window.cycClose = function (id) {
         if (!id || id <= 0) return;
@@ -204,19 +261,91 @@
                     $incompleteBadge.addClass('d-none');
                 }
 
-                // Alert Banner Status
-                var $alert = $('#blast_alert_status');
-                var $alertText = $('#blast_alert_text');
-                if (summary.missing_template > 0 || summary.missing_evaluator > 0 || summary.incomplete > 0) {
-                    $alert.removeClass('alert-info alert-success').addClass('alert-warning');
-                    $alertText.html('<b>Perhatian:</b> Terdapat <b>' + (summary.missing_template || 0) + '</b> karyawan tanpa template, <b>' + (summary.missing_evaluator || 0) + '</b> tanpa atasan langsung, dan <b>' + (summary.incomplete || 0) + '</b> belum lengkap. Karyawan yang belum siap akan dilewati saat generate form.');
-                } else if (summary.draft_template > 0) {
-                    $alert.removeClass('alert-info alert-success').addClass('alert-warning');
-                    $alertText.html('<b>Simulasi Template DRAFT:</b> Ditemukan <b>' + (summary.draft_template || 0) + '</b> karyawan cocok dengan template berstatus DRAFT. Terbitkan (publish) template tersebut terlebih dahulu agar form dapat dibuat saat siklus dibuka.');
-                } else {
-                    $alert.removeClass('alert-info alert-warning').addClass('alert-success');
-                    $alertText.html('<b>Semua Karyawan Siap:</b> 100% karyawan aktif telah terhubung dengan template yang tepat dan atasan langsung.');
+                // Persistent Notice Banner
+                var $notice = $('#blast_alert_status');
+                var $noticeIcon = $('#blast_alert_icon');
+                var $noticeBody = $('#blast_alert_text');
+                var noticeItems = [];
+                var hasConflict = (summary.template_conflict || 0) > 0;
+
+                if (hasConflict) {
+                    noticeItems.push(
+                        '<li class="blast-notice__item">' +
+                            '<span class="blast-notice__dot blast-notice__dot--danger"></span>' +
+                            '<span>Ditemukan <b>' + summary.template_conflict + '</b> karyawan mengalami <b>Konflik Template</b> (skor spesifisitas seri) &mdash; selesaikan konflik scope template terlebih dahulu agar siklus dapat dibuka.</span>' +
+                        '</li>'
+                    );
                 }
+                if (summary.missing_template > 0 || summary.missing_evaluator > 0 || summary.incomplete > 0) {
+                    noticeItems.push(
+                        '<li class="blast-notice__item">' +
+                            '<span class="blast-notice__dot blast-notice__dot--warning"></span>' +
+                            '<span>Terdapat <b>' + (summary.missing_template || 0) + '</b> karyawan tanpa template, <b>' + (summary.missing_evaluator || 0) + '</b> tanpa atasan langsung, dan <b>' + (summary.incomplete || 0) + '</b> belum lengkap (akan dilewati saat generate form).</span>' +
+                        '</li>'
+                    );
+                }
+                if (summary.draft_template > 0) {
+                    noticeItems.push(
+                        '<li class="blast-notice__item">' +
+                            '<span class="blast-notice__dot blast-notice__dot--warning"></span>' +
+                            '<span>Ditemukan <b>' + (summary.draft_template || 0) + '</b> karyawan hanya cocok dengan template berstatus <b>DRAFT</b> (akan dilewati saat generate kecuali template tersebut dipublish).</span>' +
+                        '</li>'
+                    );
+                }
+
+                function setNoticeState(variant, iconClass, titleHtml, bodyHtml) {
+                    $notice.removeClass('blast-notice--danger blast-notice--warning blast-notice--info blast-notice--success')
+                        .addClass('blast-notice--' + variant);
+                    $noticeIcon.html('<i class="fas ' + iconClass + '"></i>');
+                    $noticeBody.html('<div class="blast-notice__title">' + titleHtml + '</div>' + bodyHtml);
+                }
+
+                if (cycle && cycle.status === 'CLOSED') {
+                    setNoticeState(
+                        'info',
+                        'fa-archive',
+                        'Siklus Ditutup',
+                        '<div>Menampilkan <b>' + (summary.already_generated || 0) + '</b> form penilaian yang tercatat pada siklus ini.</div>'
+                    );
+                } else if (noticeItems.length > 0) {
+                    if (cycle && cycle.status === 'OPEN' && (summary.ready || 0) > 0) {
+                        noticeItems.unshift(
+                            '<li class="blast-notice__item">' +
+                                '<span class="blast-notice__dot blast-notice__dot--info"></span>' +
+                                '<span>Terdapat <b>' + summary.ready + '</b> karyawan baru yang siap di-sync ke siklus ini.</span>' +
+                            '</li>'
+                        );
+                    }
+                    var titleText = hasConflict
+                        ? '<span>Konflik Template Ditemukan</span><button type="button" class="blast-notice__action" id="btn_filter_template_conflict"><i class="fas fa-filter"></i> Filter Konflik (' + summary.template_conflict + ')</button>'
+                        : '<span>Perhatian</span>';
+                    setNoticeState(
+                        hasConflict ? 'danger' : 'warning',
+                        hasConflict ? 'fa-exclamation-circle' : 'fa-exclamation-triangle',
+                        titleText,
+                        '<ul class="blast-notice__list">' + noticeItems.join('') + '</ul>'
+                    );
+                } else if (cycle && cycle.status === 'OPEN' && (summary.ready || 0) > 0) {
+                    setNoticeState(
+                        'info',
+                        'fa-sync-alt',
+                        'Siap Disinkronkan',
+                        '<div>Terdapat <b>' + summary.ready + '</b> karyawan baru siap digenerate melalui tombol <b>Sync</b> dan <b>' + (summary.already_generated || 0) + '</b> form sudah aktif.</div>'
+                    );
+                } else {
+                    setNoticeState(
+                        'success',
+                        'fa-check-circle',
+                        'Semua Karyawan Siap',
+                        '<div>100% karyawan aktif telah terhubung dengan template yang tepat dan atasan langsung.</div>'
+                    );
+                }
+
+                // Quick-filter button inside conflict banner
+                $noticeBody.off('click', '#btn_filter_template_conflict').on('click', '#btn_filter_template_conflict', function () {
+                    $('#blast_filter_readiness').val('TEMPLATE_CONFLICT').trigger('change');
+                    $('.btn_filter_blast').trigger('click');
+                });
 
                 // Action Button "Buka Siklus Sekarang"
                 var $btnOpen = $('#btn_blast_open_cycle');
@@ -229,9 +358,8 @@
                     $btnOpen.hide();
                 }
 
-                // Open Modal & Initialize/Populate Datatable
+                // Prepare Modal & Populate Filter Options before showing
                 var $modal = $('#modal_preview_blast');
-                $modal.appendTo('body').modal('show');
 
                 if ($('#filter_preview_blast').length) {
                     $('#filter_preview_blast')[0].reset();
@@ -358,24 +486,6 @@
                     }
                 });
 
-                // Clicking KPI ribbon cards or sub-badges acts as instant quick-filter
-                $('.kpi-sub-filter').off('click').on('click', function (e) {
-                    e.stopPropagation();
-                    var status = $(this).attr('data-kpi-filter') || '';
-                    $('#blast_filter_readiness').val(status).trigger('change');
-                    if (dtBlast) {
-                        dtBlast.draw();
-                    }
-                });
-
-                $('.kpi-card-clickable').off('click').on('click', function () {
-                    var status = $(this).attr('data-kpi-filter') || '';
-                    $('#blast_filter_readiness').val(status).trigger('change');
-                    if (dtBlast) {
-                        dtBlast.draw();
-                    }
-                });
-
                 $modal.off('shown.bs.modal').on('shown.bs.modal', function () {
                     var $table = $('#tb_preview_blast');
 
@@ -477,6 +587,8 @@
                                     var note = r.status_note ? ' data-toggle="tooltip" data-placement="left" title="' + esc(r.status_note) + '"' : '';
                                     if (d === 'READY') {
                                         return '<span class="badge badge-success px-2 py-1 font-weight-bold"' + note + '>Siap Rilis</span>';
+                                    } else if (d === 'TEMPLATE_CONFLICT') {
+                                        return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '>Konflik Template</span>';
                                     } else if (d === 'TEMPLATE_DRAFT') {
                                         return '<span class="badge badge-secondary px-2 py-1 font-weight-bold"' + note + '>Template Draft</span>';
                                     } else if (d === 'ALREADY_GENERATED') {
@@ -484,13 +596,24 @@
                                     } else if (d === 'MISSING_TEMPLATE') {
                                         return '<span class="badge badge-warning px-2 py-1 font-weight-bold text-dark"' + note + '>Tanpa Template</span>';
                                     } else if (d === 'INCOMPLETE') {
-                                        return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '></i>Belum Lengkap</span>';
+                                        return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '>Belum Lengkap</span>';
                                     } else {
                                         return '<span class="badge badge-danger px-2 py-1 font-weight-bold"' + note + '>Tanpa Atasan</span>';
                                     }
                                 }
                             }
                         ],
+                        drawCallback: function () {
+                            var api = this.api();
+                            var start = api.page.info().start;
+                            api.column(0, { page: 'current' }).nodes().each(function (cell, i) {
+                                cell.innerHTML = start + i + 1;
+                            });
+                            var $tip = $('#tb_preview_blast [data-toggle="tooltip"]');
+                            if ($tip.length && $.fn.tooltip) {
+                                $tip.tooltip({ container: 'body' });
+                            }
+                        },
                         language: {
                             search: "_INPUT_",
                             searchPlaceholder: "Cari Karyawan / Template...",
@@ -504,6 +627,8 @@
                         }
                     });
                 });
+
+                $modal.appendTo('body').modal('show');
             },
             error: function (xhr, status, error) {
                 Swal.close();
@@ -586,7 +711,6 @@
 
                 // Open Modal & Populate Division Breakdown Datatable
                 var $modal = $('#modal_cycle_progress');
-                $modal.appendTo('body').modal('show');
 
                 $modal.off('shown.bs.modal').on('shown.bs.modal', function () {
                     var $table = $('#tb_progress_divisions');
@@ -645,6 +769,13 @@
                                 }
                             }
                         ],
+                        drawCallback: function () {
+                            var api = this.api();
+                            var start = api.page.info().start;
+                            api.column(0, { page: 'current' }).nodes().each(function (cell, i) {
+                                cell.innerHTML = start + i + 1;
+                            });
+                        },
                         language: {
                             zeroRecords: "Belum ada evaluasi yang didistribusikan pada siklus ini",
                             info: "Menampilkan _START_ - _END_ dari _TOTAL_ divisi",
@@ -652,6 +783,8 @@
                         }
                     });
                 });
+
+                $modal.appendTo('body').modal('show');
             },
             error: function (xhr, status, error) {
                 Swal.close();

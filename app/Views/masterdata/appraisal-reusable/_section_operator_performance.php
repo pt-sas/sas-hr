@@ -39,33 +39,11 @@
             }
         }
     } else {
-        $sections = $template_snapshot['sections'] ?? [];
-        $items    = $template_snapshot['items'] ?? [];
-
-        $itemsBySection = [];
-        foreach ($items as $item) {
-            $secId = (int) ($item['md_appraisal_section_id'] ?? 0);
-            $itemsBySection[$secId][] = $item;
-        }
-
-        $weightedSections = [];
-        foreach ($sections as $sec) {
-            if (strtoupper($sec['section_type'] ?? '') === 'WEIGHTED_CHECKLIST') {
-                $weightedSections[] = $sec;
-            }
-        }
-
+        $sections      = $template_snapshot['sections'] ?? [];
         $weightedItems = [];
-        foreach ($weightedSections as $wSec) {
-            $secId = (int) $wSec['md_appraisal_section_id'];
-            foreach ($itemsBySection[$secId] ?? [] as $it) {
-                $weightedItems[] = $it;
-            }
-        }
-
-        if (empty($weightedItems) && ! empty($items)) {
-            foreach ($items as $it) {
-                if (strtoupper($it['input_type'] ?? '') === 'WEIGHTED_CHECKLIST') {
+        foreach ($sections as $sec) {
+            if (strtoupper((string) ($sec['type'] ?? '')) === 'WEIGHTED_CHECKLIST') {
+                foreach ($sec['items'] ?? [] as $it) {
                     $weightedItems[] = $it;
                 }
             }
@@ -221,24 +199,16 @@
                     <?php if (! empty($weightedItems)): ?>
                         <?php foreach ($weightedItems as $idx => $item): ?>
                             <?php
-                                $itemId = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id'] ?? ($idx + 1));
-                                $cfg    = (array) ($item['config'] ?? []);
-                                $title  = ! empty($item['title']) ? $item['title'] : ($cfg['aspect'] ?? ('Aspek ' . ($idx + 1)));
-                                $bobot  = (float) ($item['weight'] ?? $cfg['bobot'] ?? 1.0);
+                                $itemId = (int) ($item['id'] ?? ($idx + 1));
+                                $title  = ! empty($item['aspek']) ? $item['aspek'] : ('Aspek ' . ($idx + 1));
+                                $bobot  = (float) ($item['bobot'] ?? 1.0);
                                 if ($bobot <= 0) $bobot = 1.0;
 
                                 $resp  = $responses_by_item_id[$itemId] ?? null;
                                 $score = null;
                                 if ($resp) {
-                                    if (! empty($resp->reviewer_response)) {
-                                        $payload = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                        $score   = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif (! empty($resp->evaluator_response)) {
-                                        $payload = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                                        $score   = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif ($resp->score !== null) {
-                                        $score = (float) $resp->score;
-                                    }
+                                    $payload = appraisal_resolve_active_payload($resp, 'readonly');
+                                    $score   = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
                                 }
                                 $nilai     = $score !== null ? ($bobot * $score) : 0.0;
                                 $totBobot += $bobot;
@@ -249,8 +219,8 @@
                                 <td class="text-center align-middle font-weight-bold" style="background: var(--ap-surface);"><?= $idx + 1 ?></td>
                                 <td class="align-middle">
                                     <div class="font-weight-600 text-dark" style="font-size: 13.5px;"><?= esc($title) ?></div>
-                                    <?php if (! empty($item['description'])): ?>
-                                        <small class="text-muted d-block"><?= esc($item['description']) ?></small>
+                                    <?php if (! empty($item['desc'])): ?>
+                                        <small class="text-muted d-block"><?= esc($item['desc']) ?></small>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-center align-middle font-weight-bold"><?= round($bobot) == $bobot ? (int) $bobot : number_format($bobot, 1) ?></td>
@@ -285,32 +255,24 @@
                         <?php $scoreOptions = [3 => 'Sangat Baik', 2 => 'Baik', 1 => 'Kurang']; ?>
                         <?php foreach ($weightedItems as $idx => $item): ?>
                             <?php
-                                $itemId = (int) ($item['md_appraisal_template_item_id'] ?? $item['template_item_id'] ?? ($idx + 1));
-                                $cfg    = (array) ($item['config'] ?? []);
-                                $title  = ! empty($item['title']) ? $item['title'] : ($cfg['aspect'] ?? ('Aspek ' . ($idx + 1)));
-                                $weight = (float) ($item['weight'] ?? $cfg['bobot'] ?? 1.0);
+                                $itemId = (int) ($item['id'] ?? ($idx + 1));
+                                $title  = ! empty($item['aspek']) ? $item['aspek'] : ('Aspek ' . ($idx + 1));
+                                $weight = (float) ($item['bobot'] ?? 1.0);
                                 if ($weight <= 0) $weight = 1.0;
 
                                 $resp       = $responses_by_item_id[$itemId] ?? null;
                                 $savedScore = null;
                                 if ($resp) {
-                                    if ($userMode === 'REVIEWER' && ! empty($resp->reviewer_response)) {
-                                        $payload    = is_string($resp->reviewer_response) ? json_decode($resp->reviewer_response, true) : $resp->reviewer_response;
-                                        $savedScore = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif (! empty($resp->evaluator_response)) {
-                                        $payload    = is_string($resp->evaluator_response) ? json_decode($resp->evaluator_response, true) : $resp->evaluator_response;
-                                        $savedScore = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
-                                    } elseif ($resp->score !== null) {
-                                        $savedScore = (float) $resp->score;
-                                    }
+                                    $payload    = appraisal_resolve_active_payload($resp, $displayMode, $userMode);
+                                    $savedScore = isset($payload['score']) ? (float) $payload['score'] : ($resp->score !== null ? (float) $resp->score : null);
                                 }
                             ?>
                             <tr class="operator-aspect-row" data-item-id="<?= $itemId ?>" data-weight="<?= $weight ?>">
                                 <td class="text-center align-middle font-weight-bold" style="background: var(--ap-surface);"><?= $idx + 1 ?></td>
                                 <td class="align-middle">
                                     <div class="font-weight-600 text-dark" style="font-size: 13.5px;"><?= esc($title) ?></div>
-                                    <?php if (! empty($item['description'])): ?>
-                                        <small class="text-muted d-block"><?= esc($item['description']) ?></small>
+                                    <?php if (! empty($item['desc'])): ?>
+                                        <small class="text-muted d-block"><?= esc($item['desc']) ?></small>
                                     <?php endif; ?>
                                 </td>
                                 <?php foreach ($scoreOptions as $val => $optLabel): ?>

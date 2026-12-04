@@ -1,7 +1,7 @@
 <?php
     helper('appraisal_view');
 
-    $snapshot          = appraisal_normalize_snapshot($template_snapshot ?? []);
+    $snapshot          = is_array($template_snapshot ?? null) ? $template_snapshot : ['template' => [], 'sections' => []];
     $is_operator       = isset($is_operator) ? (bool) $is_operator : appraisal_is_operator($snapshot);
     $formMode          = ! empty($is_preview) ? 'preview' : strtolower((string) ($user_mode ?? 'view'));
     $isEmployeeReading = ($formMode === 'employee');

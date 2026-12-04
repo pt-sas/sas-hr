@@ -51,8 +51,8 @@
                                 <th>Cabang</th>
                                 <th>Divisi</th>
                                 <th>Level / Jabatan</th>
-                                <th>Penilai (Evaluator)</th>
-                                <th>Peninjau (Reviewer)</th>
+                                <th>Penilai</th>
+                                <th>Peninjau</th>
                             </tr>
                         </thead>
                         <tbody id="tb_preview_participants_body">
