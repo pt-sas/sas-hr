@@ -98,15 +98,6 @@ class AppraisalWorkflowServices extends BaseServices
             throw $e;
         }
 
-        // Trigger Nudge / Handover Notification
-        try {
-            $nudgeService = new AppraisalNudgeServices();
-            $nudgeEvent = ! empty($appraisal->snapshot_reviewer_id) ? 'SUBMIT_EVALUATOR' : 'APPROVE_REVIEWER';
-            $nudgeService->notifyWorkflowTransition($appraisalId, $nudgeEvent, $actorId);
-        } catch (\Throwable $ne) {
-            log_message('error', '[AppraisalWorkflowServices] Nudge submit error: ' . $ne->getMessage());
-        }
-
         return $this->appraisalModel->find($appraisalId);
     }
 
@@ -167,14 +158,6 @@ class AppraisalWorkflowServices extends BaseServices
         } catch (\Throwable $e) {
             $db->transRollback();
             throw $e;
-        }
-
-        // Trigger Nudge: Notify employee that review is completed & ready for ack/sign
-        try {
-            $nudgeService = new AppraisalNudgeServices();
-            $nudgeService->notifyWorkflowTransition($appraisalId, 'APPROVE_REVIEWER', $actorId);
-        } catch (\Throwable $ne) {
-            log_message('error', '[AppraisalWorkflowServices] Nudge approve reviewer error: ' . $ne->getMessage());
         }
 
         return $this->appraisalModel->find($appraisalId);

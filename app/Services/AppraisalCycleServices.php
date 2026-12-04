@@ -157,16 +157,6 @@ class AppraisalCycleServices extends BaseServices
         $generator = new AppraisalGeneratorServices();
         $genResult = $generator->generateBatchForCycle($cycleId, $userId);
 
-        $generatedIds = $genResult['generated_ids'] ?? [];
-        if (! empty($generatedIds)) {
-            try {
-                $nudgeService = new AppraisalNudgeServices();
-                $nudgeService->notifyCycleSync($cycleId, $generatedIds, $userId);
-            } catch (\Throwable $ne) {
-                log_message('error', '[AppraisalCycleServices] Sync nudge error: ' . $ne->getMessage());
-            }
-        }
-
         return $genResult;
     }
 

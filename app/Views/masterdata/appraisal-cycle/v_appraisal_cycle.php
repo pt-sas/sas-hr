@@ -47,27 +47,6 @@
         });
     }
 
-    function showCycleActionResult(title, item, fallbackMsg) {
-        var msg = (item && item.message) ? item.message : fallbackMsg;
-        var errors = (item && item.data && Array.isArray(item.data.errors)) ? item.data.errors : [];
-        if (errors.length > 0) {
-            var listHtml = '<ul class="text-left mt-2 mb-0 pl-3" style="max-height:180px;overflow-y:auto;font-size:12px;">' +
-                errors.map(function (err) { return '<li>' + esc(err) + '</li>'; }).join('') +
-                '</ul>';
-            Swal.fire({
-                title: title,
-                html: '<p class="mb-1">' + esc(msg) + '</p>' + listHtml,
-                type: 'warning'
-            });
-            return;
-        }
-        Swal.fire({
-            title: title,
-            text: msg,
-            type: 'success'
-        });
-    }
-
     // =========================================================================
     // 1. OPEN CYCLE (Buka Siklus & Batch Generate)
     // =========================================================================
@@ -103,7 +82,11 @@
                     },
                     success: function (res) {
                         if (res && res[0] && res[0].success) {
-                            showCycleActionResult('Siklus Berhasil Dibuka!', res[0], 'Form penilaian berhasil didistribusikan.');
+                            Swal.fire({
+                                title: 'Siklus Berhasil Dibuka!',
+                                text: res[0].message || 'Form penilaian berhasil didistribusikan.',
+                                type: 'success'
+                            });
                             if (typeof reloadTable === 'function') reloadTable();
                         } else {
                             var errMsg = (res && res[0] && res[0].message) ? res[0].message : 'Gagal membuka siklus.';
@@ -156,7 +139,11 @@
                     },
                     success: function (res) {
                         if (res && res[0] && res[0].success) {
-                            showCycleActionResult('Sinkronisasi Selesai', res[0], 'Sinkronisasi karyawan berhasil.');
+                            Swal.fire({
+                                title: 'Sinkronisasi Selesai',
+                                text: res[0].message || 'Sinkronisasi karyawan berhasil.',
+                                type: 'success'
+                            });
                             if (typeof reloadTable === 'function') reloadTable();
                         } else {
                             var errMsg = (res && res[0] && res[0].message) ? res[0].message : 'Gagal menyinkronkan siklus.';
