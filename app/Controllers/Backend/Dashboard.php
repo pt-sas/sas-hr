@@ -91,6 +91,7 @@ class Dashboard extends BaseController
 
         // 2. Employee Identity
         $employeeName = $this->access->getUser('name') ?? $this->access->getUser('username');
+        $userId       = session()->get('sys_user_id');
         $employeeId   = session()->get('md_employee_id');
         $levellingId  = $this->resolveEmployeeLevellingId($employeeId ? (int) $employeeId : null);
         $nik          = $this->resolveEmployeeNik($employeeId ? (int) $employeeId : null);
@@ -163,7 +164,7 @@ class Dashboard extends BaseController
         $checkpoint('5_calendar_birthdays');
 
         // 8. Announcements
-        $announcements = $this->getUnreadAnnouncements((int) ($employeeId ?? 0), 25);
+        $announcements = !empty($userId) ? $this->getUnreadAnnouncements((int) $userId, 25) : [];
         $checkpoint('6_announcements');
 
         // 9. Greetings & Personalization
@@ -1391,9 +1392,13 @@ class Dashboard extends BaseController
      * Fetches unread announcements for the employee.
      * Cached per employee for 10 minutes.
      */
-    private function getUnreadAnnouncements(int $employeeId, int $limit = 25): array
+    private function getUnreadAnnouncements(int $userId, int $limit = 25): array
     {
-        $cacheKey = "dash_unread_msg_{$employeeId}_{$limit}";
+        if ($userId <= 0) {
+            return [];
+        }
+
+        $cacheKey = "dash_unread_msg_user_{$userId}_{$limit}";
         $isBypass = !empty($this->request->getGet('refresh'));
 
         if (!$isBypass && ($cached = cache($cacheKey)) !== null) {
@@ -1403,7 +1408,7 @@ class Dashboard extends BaseController
         $rows = $this->db->table('trx_message')
             ->select('trx_message.trx_message_id, trx_message.subject, trx_message.body, trx_message.messagedate, trx_message.isread, sys_user.name as author')
             ->join('sys_user', 'sys_user.sys_user_id = trx_message.author_id', 'left')
-            ->where('trx_message.recipient_id', $employeeId)
+            ->where('trx_message.recipient_id', $userId)
             ->where('trx_message.isread', 'N')
             ->orderBy('trx_message.messagedate', 'DESC')
             ->limit($limit)
