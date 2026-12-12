@@ -1587,7 +1587,7 @@ class Dashboard extends BaseController
 
             // Calendar cache layer: 15 minutes for active periods, 6 hours for past
             $catHash  = md5(implode(',', $categories));
-            $cacheKey = "dash_calev_{$employeeId}_{$scope}_{$branchId}_{$divisionId}_{$startDate}_{$endDate}_{$catHash}";
+            $cacheKey = "dash_calev_v2_{$employeeId}_{$scope}_{$branchId}_{$divisionId}_{$startDate}_{$endDate}_{$catHash}";
             $isBypass = !empty($this->request->getGet('refresh'));
 
             if (!$isBypass && ($cached = cache($cacheKey)) !== null) {
@@ -1700,16 +1700,22 @@ class Dashboard extends BaseController
                     ')
                     ->join('md_doctype dt', 'dt.md_doctype_id = s.submissiontype', 'inner')
                     ->join('md_employee e', 'e.md_employee_id = s.md_employee_id', 'inner')
-                    ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id AND eb.isactive = "Y"', 'left')
-                    ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
-                    ->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id AND ed.isactive = "Y"', 'left')
-                    ->join('md_division d', 'd.md_division_id = ed.md_division_id', 'left')
+                    ->join('md_branch b', 'b.md_branch_id = s.md_branch_id', 'left')
+                    ->join('md_division d', 'd.md_division_id = s.md_division_id', 'left')
                     ->whereIn('s.docstatus', ['CO', 'AP', 'IP'])
                     ->where('s.isagree !=', 'C');
 
                 if (!$canViewSubmissions) {
                     // Non-managerial users can always view their own submissions regardless of permissions
                     $builder->where('s.md_employee_id', $employeeId);
+                } elseif ($isFiltering) {
+                    $builder->where('e.isactive', 'Y');
+                    if ($selectedBranch !== null) {
+                        $builder->where('s.md_branch_id', $selectedBranch);
+                    }
+                    if ($selectedDiv !== null) {
+                        $builder->where('s.md_division_id', $selectedDiv);
+                    }
                 } elseif ($targetEmployeeIds !== null) {
                     $builder->whereIn('s.md_employee_id', $targetEmployeeIds);
                 }
@@ -1757,14 +1763,14 @@ class Dashboard extends BaseController
                 $today = date('Y-m-d');
 
                 $bdayBuilder = $this->db->table('md_employee e')
-                    ->select('
+                    ->select("
                         e.md_employee_id,
                         MAX(e.fullname) as employee_name,
                         MAX(e.nik) as employee_nik,
                         MAX(e.birthday) as birthday,
-                        MAX(b.name) as branch_name,
-                        MAX(d.name) as division_name
-                    ')
+                        GROUP_CONCAT(DISTINCT b.name ORDER BY b.name SEPARATOR ', ') as branch_name,
+                        GROUP_CONCAT(DISTINCT d.name ORDER BY d.name SEPARATOR ', ') as division_name
+                    ", false)
                     ->join('md_status s', 's.md_status_id = e.md_status_id', 'left')
                     ->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id AND eb.isactive = "Y"', 'left')
                     ->join('md_branch b', 'b.md_branch_id = eb.md_branch_id', 'left')
