@@ -342,8 +342,8 @@ if (! function_exists('appraisal_extract_complete_summary')) {
 
                     if (! empty($actions)) {
                         foreach ($actions as $aIdx => $actionText) {
-                            $s = $savedActionScores[$aIdx] ?? $savedActionScores[(string) $aIdx] ?? $savedItemScore ?? 3.00;
-                            $s = max(1.00, min(4.00, round(((float) $s) / 0.05) * 0.05));
+                            $s = $savedActionScores[$aIdx] ?? $savedActionScores[(string) $aIdx] ?? $savedItemScore ?? 0.00;
+                            $s = max(0.00, min(4.00, round(((float) $s) / 0.05) * 0.05));
                             if ($s >= 3.99) {
                                 $itemsNilai4[] = $cleanText($actionText);
                             } elseif ($s <= 1.01) {
@@ -351,7 +351,7 @@ if (! function_exists('appraisal_extract_complete_summary')) {
                             }
                         }
                     } else {
-                        $s     = max(1.00, min(4.00, round(((float) ($savedItemScore ?? 3.00)) / 0.05) * 0.05));
+                        $s     = max(0.00, min(4.00, round(((float) ($savedItemScore ?? 0.00)) / 0.05) * 0.05));
                         $title = (string) ($item['kompetensi'] ?? '');
                         if ($s >= 3.99 && $title !== '') {
                             $itemsNilai4[] = $cleanText($title);

@@ -1113,7 +1113,7 @@ class AppraisalEvaluation extends BaseController
 
                     if ($hasKeyActions) {
                         foreach ($actions as $aIdx => $actionText) {
-                            $evalActScore = 3.00;
+                            $evalActScore = 0.00;
                             if (isset($evalActionScores[$aIdx]) && $evalActionScores[$aIdx] !== '') {
                                 $evalActScore = (float) $evalActionScores[$aIdx];
                             } elseif (isset($evalActionScores[(string) $aIdx]) && $evalActionScores[(string) $aIdx] !== '') {
@@ -1164,13 +1164,13 @@ class AppraisalEvaluation extends BaseController
                             ];
                         }
 
-                        $evalAvg     = $totalActions > 0 ? ($evalActionSum / $totalActions) : 3.00;
-                        $reviewerAvg = $totalActions > 0 ? ($reviewerActionSum / $totalActions) : 3.00;
-                        $hrAvg       = $totalActions > 0 ? ($hrActionSum / $totalActions) : 3.00;
+                        $evalAvg     = $totalActions > 0 ? ($evalActionSum / $totalActions) : 0.00;
+                        $reviewerAvg = $totalActions > 0 ? ($reviewerActionSum / $totalActions) : 0.00;
+                        $hrAvg       = $totalActions > 0 ? ($hrActionSum / $totalActions) : 0.00;
                     } else {
                         $evalAvg      = (isset($evalPayload['score']) && $evalPayload['score'] !== '')
                             ? (float) $evalPayload['score']
-                            : (($resp && $resp->score !== null) ? (float) $resp->score : 3.00);
+                            : (($resp && $resp->score !== null) ? (float) $resp->score : 0.00);
                         $reviewerAvg  = $evalAvg;
                         $isOverridden = false;
                         if ($isReviewerReviewed && isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
@@ -1319,11 +1319,11 @@ class AppraisalEvaluation extends BaseController
             ];
         }
 
-        $evalFinalOverall = $evalTotalWeight > 0 ? ($evalTotalWeightedScore / $evalTotalWeight) : 3.00;
+        $evalFinalOverall = $evalTotalWeight > 0 ? ($evalTotalWeightedScore / $evalTotalWeight) : 0.00;
         $evalFinalOverall = max(0.00, min(4.00, round($evalFinalOverall, 2)));
 
         if ($isReviewerReviewed) {
-            $reviewerFinalOverall = $reviewerTotalWeight > 0 ? ($reviewerTotalWeightedScore / $reviewerTotalWeight) : 3.00;
+            $reviewerFinalOverall = $reviewerTotalWeight > 0 ? ($reviewerTotalWeightedScore / $reviewerTotalWeight) : 0.00;
             if (! $isHrIntervened && $appraisal->final_score !== null && !empty($appraisal->reviewer_reviewed_at) && (float) $appraisal->final_score > 0) {
                 $reviewerFinalOverall = (float) $appraisal->final_score;
             }
@@ -1335,7 +1335,7 @@ class AppraisalEvaluation extends BaseController
         }
 
         if ($isHrIntervened) {
-            $hrFinalOverall = $hrTotalWeight > 0 ? ($hrTotalWeightedScore / $hrTotalWeight) : 3.00;
+            $hrFinalOverall = $hrTotalWeight > 0 ? ($hrTotalWeightedScore / $hrTotalWeight) : 0.00;
             if ($appraisal->final_score !== null && (float) $appraisal->final_score > 0) {
                 $hrFinalOverall = (float) $appraisal->final_score;
             }

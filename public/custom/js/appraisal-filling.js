@@ -248,7 +248,7 @@
             sliders.forEach(function (slider) {
                 var itemId = slider.dataset.itemId;
                 var actionIdx = slider.dataset.actionIdx;
-                var val = parseNum(slider.value, 3.0);
+                var val = parseNum(slider.value, 0.0);
 
                 var badgeVal = byId(formEl, 'badge_val_' + itemId + '_' + actionIdx);
                 if (badgeVal) {
@@ -312,7 +312,7 @@
                 itemCount++;
             }
 
-            var overallScore = 3.0;
+            var overallScore = 0.0;
             if (totalWeight > 0) {
                 overallScore = totalWeightedScore / totalWeight;
             } else if (itemCount > 0) {
@@ -333,7 +333,7 @@
         }
 
         formEl.querySelectorAll('.action-slider').forEach(function (el) {
-            updateSliderVisual(el, parseNum(el.value, 3.0));
+            updateSliderVisual(el, parseNum(el.value, 0.0));
         });
 
         formEl.addEventListener('input', function (e) {
@@ -341,7 +341,7 @@
             if (!target) return;
 
             if (target.classList.contains('action-slider')) {
-                var sliderVal = parseNum(target.value, 3.0);
+                var sliderVal = parseNum(target.value, 0.0);
                 updateSliderVisual(target, sliderVal);
                 syncActionInputs(target.dataset.itemId, target.dataset.actionIdx, sliderVal);
                 recalcTotals();
@@ -381,8 +381,8 @@
 
             if (target.classList.contains('action-score-input')) {
                 var val = parseFloat(target.value);
-                if (isNaN(val)) val = 3.00;
-                val = Math.max(0.00, Math.min(4.00, Math.round(val / 0.05) * 0.05));
+                if (isNaN(val)) val = 0.00;
+                val = Math.max(0.00, Math.min(4.00, Math.round(val)));
                 target.value = val.toFixed(2);
                 target.classList.add('has-score');
 

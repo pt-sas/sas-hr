@@ -152,7 +152,7 @@
                                     $actionCount  = count($actions);
                                     $itemTitle    = esc($item['title'] ?? ('Kompetensi ' . $scoreItemNumber));
                                     $itemDef      = esc($item['definition'] ?? '-');
-                                    $evalSubtotal = $item['eval_avg'] ?? 3.00;
+                                    $evalSubtotal = $item['eval_avg'] ?? 0.00;
                                     $gmSubtotal   = $item['reviewer_avg'] ?? null;
                                     $hrSubtotal   = $item['hr_avg'] ?? null;
                                     $totalRowSpan = $hasActions ? $actionCount : 1;
@@ -372,10 +372,10 @@
                                         } elseif ($savedItemScore !== null) {
                                             $actionScore = $savedItemScore;
                                         } else {
-                                            $actionScore = 3.00;
+                                            $actionScore = 0.00;
                                         }
                                         $actionScore = round($actionScore / 0.05) * 0.05;
-                                        $actionScore = max(1.00, min(4.00, $actionScore));
+                                        $actionScore = max(0.00, min(4.00, $actionScore));
                                         $actionSum  += $actionScore;
 
                                         if ($displayMode === 'readonly') {
@@ -425,7 +425,7 @@
                                                         ?>
                                                         <input type="range"
                                                             class="ap-range action-slider"
-                                                            min="0.0" max="4.0" step="0.25"
+                                                            min="0" max="4" step="1"
                                                             value="<?= number_format($actionScore, 2, '.', '') ?>"
                                                             data-item-id="<?= $itemId ?>"
                                                             data-action-idx="<?= $aIdx ?>"
@@ -446,7 +446,7 @@
                                                         <input type="number"
                                                             class="form-control form-control-sm action-score-input has-score"
                                                             id="badge_val_<?= $itemId ?>_<?= $aIdx ?>"
-                                                            min="0.00" max="4.00" step="0.25"
+                                                            min="0" max="4" step="1"
                                                             value="<?= number_format($actionScore, 2, '.', '') ?>"
                                                             data-item-id="<?= $itemId ?>"
                                                             data-action-idx="<?= $aIdx ?>"
@@ -460,9 +460,9 @@
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <?php
-                                    $actionScore = ($savedItemScore !== null) ? $savedItemScore : 3.00;
+                                    $actionScore = ($savedItemScore !== null) ? $savedItemScore : 0.00;
                                     $actionScore = round($actionScore / 0.05) * 0.05;
-                                    $actionScore = max(1.00, min(4.00, $actionScore));
+                                    $actionScore = max(0.00, min(4.00, $actionScore));
                                     $actionSum   = $actionScore;
 
                                     if ($displayMode === 'readonly') {
@@ -500,7 +500,7 @@
                                                     ?>
                                                     <input type="range"
                                                         class="ap-range action-slider"
-                                                        min="0.0" max="4.0" step="0.25"
+                                                        min="0" max="4" step="1"
                                                         value="<?= number_format($actionScore, 2, '.', '') ?>"
                                                         data-item-id="<?= $itemId ?>"
                                                         data-action-idx="0"
@@ -521,7 +521,7 @@
                                                     <input type="number"
                                                         class="form-control form-control-sm action-score-input has-score"
                                                         id="badge_val_<?= $itemId ?>_0"
-                                                        min="0.00" max="4.00" step="0.25"
+                                                        min="0" max="4" step="1"
                                                         value="<?= number_format($actionScore, 2, '.', '') ?>"
                                                         data-item-id="<?= $itemId ?>"
                                                         data-action-idx="0"
@@ -535,7 +535,7 @@
                             <?php endif; ?>
 
                             <?php
-                                $compAvg = $totalActions > 0 ? ($actionSum / $totalActions) : 3.00;
+                                $compAvg = $totalActions > 0 ? ($actionSum / $totalActions) : 0.00;
                                 if ($savedItemScore !== null && ! $hasKeyActions) {
                                     $compAvg = $savedItemScore;
                                 }
