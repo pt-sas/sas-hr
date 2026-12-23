@@ -14,7 +14,7 @@
             <table class="ap-table mb-0">
                 <tbody>
                     <tr>
-                        <td style="width: 25%; font-weight: 700; background: var(--ap-surface); vertical-align: top; border-bottom: 1px solid var(--ap-line);">Sangat Baik</td>
+                        <td style="width: 25%; font-weight: 700; background: var(--ap-surface); vertical-align: top; border-bottom: 1px solid var(--ap-line);"><span class="ap-rating ap-rating-sm score-pill--high">Sangat Baik</span></td>
                         <td style="width: 75%; vertical-align: top; border-bottom: 1px solid var(--ap-line); line-height: 1.6;">
                             <?php if (! empty($itemsNilai3)): ?>
                                 <ol type="a" class="mb-0 pl-3">
@@ -28,7 +28,7 @@
                         </td>
                     </tr>
                     <tr>
-                        <td style="font-weight: 700; background: var(--ap-surface); vertical-align: top; border-bottom: 1px solid var(--ap-line);">Kurang</td>
+                        <td style="font-weight: 700; background: var(--ap-surface); vertical-align: top; border-bottom: 1px solid var(--ap-line);"><span class="ap-rating ap-rating-sm score-pill--low">Kurang</span></td>
                         <td style="vertical-align: top; border-bottom: 1px solid var(--ap-line); line-height: 1.6;">
                             <?php if (! empty($itemsNilai1)): ?>
                                 <ol type="a" class="mb-0 pl-3">

@@ -182,7 +182,9 @@
 /* Semantic high-contrast text tokens (WCAG AA >= 4.5:1 on white) */
 .apd-tone-ok   { color: #15803d !important; }
 .apd-tone-warn { color: #b45309 !important; }
-.apd-tone-pri  { color: #1572e8 !important; }
+.apd-tone-info { color: #0369a1 !important; }
+.apd-tone-blue { color: #1d4ed8 !important; }
+.apd-tone-pri  { color: #0f172a !important; }
 .apd-tone-err  { color: #b91c1c !important; }
 
 /* 3. Completion & Predicate Breakdown */
@@ -305,38 +307,38 @@
     border-collapse: collapse;
 }
 .apd-table th {
-    font-size: 11px !important;
+    font-size: 11.5px !important;
     font-weight: 700 !important;
-    color: #575962 !important;
-    background: #f8f9fa !important;
+    color: #334155 !important;
+    background: #f1f5f9 !important;
     border-top: 0 !important;
-    border-bottom: 1px solid #ebedf2 !important;
+    border-bottom: 1px solid #cbd5e1 !important;
     padding: 0.5rem 0.45rem !important;
     vertical-align: middle !important;
     white-space: nowrap;
 }
 .apd-table td {
-    font-size: 11.5px;
-    color: #2a2f5b;
+    font-size: 12.5px;
+    color: #0f172a;
     padding: 0.45rem 0.45rem !important;
     vertical-align: middle !important;
-    border-top: 1px solid #f1f3f7 !important;
+    border-top: 1px solid #e2e8f0 !important;
 }
 .apd-table tfoot td {
-    font-size: 11.5px;
-    color: #2a2f5b;
+    font-size: 12.5px;
+    color: #0f172a;
     padding: 0.5rem 0.45rem !important;
     vertical-align: middle !important;
 }
 .apd-table tbody tr:hover {
-    background-color: #fbfcfd;
+    background-color: #f8fafc;
 }
 .apd-table tfoot {
     position: sticky;
     bottom: 0;
     z-index: 2;
-    background: #fbfcfd;
-    box-shadow: 0 -1px 0 #ebedf2;
+    background: #f8fafc;
+    box-shadow: 0 -1px 0 #cbd5e1;
 }
 .apd-div-row {
     cursor: pointer;
@@ -532,10 +534,10 @@
             <div class="apd-ledger-cell">
                 <div class="apd-stat-label">
                     <span>Rata-Rata Skor Akhir</span>
-                    <span class="apd-stat-dot" style="background: #1572e8;"></span>
+                    <span class="apd-stat-dot" style="background: var(--score-zero-solid);"></span>
                 </div>
                 <div class="apd-stat-main">
-                    <span class="apd-stat-num apd-tone-pri" id="kpi_avg_score">-</span>
+                    <span class="apd-stat-num" id="kpi_avg_score">-</span>
                     <span class="apd-stat-unit" id="kpi_avg_scale">/ 4.00</span>
                 </div>
                 <p class="apd-stat-note" id="kpi_avg_grade">Skala penilaian 1.00 – 4.00</p>
@@ -567,10 +569,10 @@
                                 <span class="text-muted" style="font-size: 13.5px;">Form Selesai (Final)</span>
                             </div>
                             <div class="apd-ribbon-track" id="ribbon_track">
-                                <div id="ribbon_sb" class="apd-ribbon-segment" style="background:#15803d; width: 0%;" data-toggle="tooltip" title="Sangat Baik"></div>
-                                <div id="ribbon_b" class="apd-ribbon-segment" style="background:#1572e8; width: 0%;" data-toggle="tooltip" title="Baik"></div>
-                                <div id="ribbon_c" class="apd-ribbon-segment" style="background:#d97706; width: 0%;" data-toggle="tooltip" title="Cukup"></div>
-                                <div id="ribbon_k" class="apd-ribbon-segment" style="background:#b91c1c; width: 0%;" data-toggle="tooltip" title="Kurang"></div>
+                                <div id="ribbon_sb" class="apd-ribbon-segment" style="background:var(--score-high-solid); width: 0%;" data-toggle="tooltip" title="Sangat Baik"></div>
+                                <div id="ribbon_b" class="apd-ribbon-segment" style="background:var(--score-med_high-solid); width: 0%;" data-toggle="tooltip" title="Baik"></div>
+                                <div id="ribbon_c" class="apd-ribbon-segment" style="background:var(--score-med_low-solid); width: 0%;" data-toggle="tooltip" title="Cukup"></div>
+                                <div id="ribbon_k" class="apd-ribbon-segment" style="background:var(--score-low-solid); width: 0%;" data-toggle="tooltip" title="Kurang"></div>
                             </div>
                         </div>
 
@@ -582,27 +584,27 @@
                             </div>
                             <ul class="apd-grade-list">
                                 <li class="apd-grade-row">
-                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:#15803d;"></span>Sangat Baik</span>
+                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:var(--score-high-solid);"></span>Sangat Baik</span>
                                     <span class="apd-grade-range" id="range_rating_sb">&ge; 3.50</span>
-                                    <div class="apd-grade-bar"><span id="bar_rating_sb" style="background:#15803d;"></span></div>
+                                    <div class="apd-grade-bar"><span id="bar_rating_sb" style="background:var(--score-high-solid);"></span></div>
                                     <span class="apd-grade-count"><b id="cnt_rating_sb">0</b> <small class="text-muted" id="pct_rating_sb">(0%)</small></span>
                                 </li>
                                 <li class="apd-grade-row">
-                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:#1572e8;"></span>Baik</span>
+                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:var(--score-med_high-solid);"></span>Baik</span>
                                     <span class="apd-grade-range" id="range_rating_b">2.75 – 3.49</span>
-                                    <div class="apd-grade-bar"><span id="bar_rating_b" style="background:#1572e8;"></span></div>
+                                    <div class="apd-grade-bar"><span id="bar_rating_b" style="background:var(--score-med_high-solid);"></span></div>
                                     <span class="apd-grade-count"><b id="cnt_rating_b">0</b> <small class="text-muted" id="pct_rating_b">(0%)</small></span>
                                 </li>
                                 <li class="apd-grade-row" id="row_rating_c">
-                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:#d97706;"></span>Cukup</span>
+                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:var(--score-med_low-solid);"></span>Cukup</span>
                                     <span class="apd-grade-range" id="range_rating_c">2.00 – 2.74</span>
-                                    <div class="apd-grade-bar"><span id="bar_rating_c" style="background:#d97706;"></span></div>
+                                    <div class="apd-grade-bar"><span id="bar_rating_c" style="background:var(--score-med_low-solid);"></span></div>
                                     <span class="apd-grade-count"><b id="cnt_rating_c">0</b> <small class="text-muted" id="pct_rating_c">(0%)</small></span>
                                 </li>
                                 <li class="apd-grade-row">
-                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:#b91c1c;"></span>Kurang</span>
+                                    <span class="apd-grade-name"><span class="apd-stat-dot" style="background:var(--score-low-solid);"></span>Kurang</span>
                                     <span class="apd-grade-range" id="range_rating_k">&lt; 2.00</span>
-                                    <div class="apd-grade-bar"><span id="bar_rating_k" style="background:#b91c1c;"></span></div>
+                                    <div class="apd-grade-bar"><span id="bar_rating_k" style="background:var(--score-low-solid);"></span></div>
                                     <span class="apd-grade-count"><b id="cnt_rating_k">0</b> <small class="text-muted" id="pct_rating_k">(0%)</small></span>
                                 </li>
                             </ul>
@@ -622,7 +624,7 @@
 
                     <!-- Footer Insight -->
                     <div class="apd-grade-footer mt-3 pt-2 border-top d-flex justify-content-between align-items-center">
-                        <span id="txt_dominant_grade"><i class="fas fa-info-circle text-primary mr-1"></i> Predikat Dominan: <strong>-</strong></span>
+                        <span id="txt_dominant_grade"><i class="fas fa-info-circle text-muted mr-1"></i> Predikat Dominan: <strong>-</strong></span>
                         <span class="text-muted" id="txt_grade_scale">Skala 1.00 – 4.00</span>
                     </div>
                 </div>
@@ -638,28 +640,28 @@
                         <thead style="position: sticky; top: 0; z-index: 2;">
                             <?php $stLabels = $status_labels ?? \App\Models\M_Appraisal::getStatusLabels(); ?>
                             <tr>
-                                <th rowspan="2" class="align-middle px-2 py-1">Divisi</th>
+                                <th rowspan="2" class="align-middle px-2 py-1" style="width: 120px; max-width: 120px;">Divisi</th>
                                 <th rowspan="2" class="text-center align-middle px-1 py-1" style="width: 38px;">Total</th>
-                                <th colspan="4" class="text-center py-1 border-bottom-0" style="background: #f1f3f7 !important;">Berjalan</th>
+                                <th colspan="4" class="text-center py-1 border-bottom-0" style="background: #e2e8f0 !important; color: #1e293b !important;">Berjalan</th>
                                 <th rowspan="2" class="text-center align-middle px-1 py-1" style="width: 44px;"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_FINAL] ?? 'Selesai') ?></th>
                                 <th rowspan="2" class="align-middle px-2 py-1" style="min-width: 105px; width: 115px;">Progres</th>
                                 <th rowspan="2" class="text-center align-middle px-1 py-1" style="width: 55px;">Rata-Rata</th>
                             </tr>
                             <tr>
-                                <th class="text-center p-1 text-muted" style="width: 56px; background: #f8f9fa !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_PENILAIAN] ?? 'Penilaian') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_PENILAIAN] ?? 'Penilaian') ?></th>
-                                <th class="text-center p-1 text-muted" style="width: 68px; background: #f8f9fa !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_PENILAIAN] ?? 'Dinilai') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_PENILAIAN] ?? 'Dinilai') ?></th>
-                                <th class="text-center p-1 text-muted" style="width: 48px; background: #f8f9fa !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_REVIEW] ?? 'Peninjauan') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_REVIEW] ?? 'Peninjauan') ?></th>
-                                <th class="text-center p-1 text-muted" style="width: 68px; background: #f8f9fa !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_REVIEW] ?? 'Ditinjau') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_REVIEW] ?? 'Ditinjau') ?></th>
+                                <th class="text-center p-1" style="width: 56px; background: #f8fafc !important; color: #475569 !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_PENILAIAN] ?? 'Penilaian') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_PENILAIAN] ?? 'Penilaian') ?></th>
+                                <th class="text-center p-1" style="width: 68px; background: #f8fafc !important; color: #475569 !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_PENILAIAN] ?? 'Dinilai') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_PENILAIAN] ?? 'Dinilai') ?></th>
+                                <th class="text-center p-1" style="width: 48px; background: #f8fafc !important; color: #475569 !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_REVIEW] ?? 'Peninjauan') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_REVIEW] ?? 'Peninjauan') ?></th>
+                                <th class="text-center p-1" style="width: 68px; background: #f8fafc !important; color: #475569 !important;" title="Tahap <?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_REVIEW] ?? 'Ditinjau') ?>"><?= esc($stLabels[\App\Models\M_Appraisal::STATUS_SUBMIT_REVIEW] ?? 'Ditinjau') ?></th>
                             </tr>
                         </thead>
                         <tbody id="tbody_division_progress">
                             <tr>
-                                <td colspan="9" class="text-center py-4 text-muted" style="font-size: 14px;">
+                                <td colspan="9" class="text-center py-4 text-muted" style="font-size: 12.5px;">
                                     <i class="fas fa-spinner fa-spin mr-1"></i> Memuat data divisi...
                                 </td>
                             </tr>
                         </tbody>
-                        <tfoot id="tfoot_division_progress" style="background: #fbfcfd; border-top: 2px solid #ebedf2;">
+                        <tfoot id="tfoot_division_progress" style="background: #f8fafc; border-top: 2px solid #cbd5e1;">
                         </tfoot>
                     </table>
                 </div>
@@ -778,6 +780,22 @@ function initAppraisalDashboard() {
             $('#row_rating_c, #ribbon_c').show();
         }
     }
+    // Score tier helper (5-tier palette; cutoffs mirror appraisal_rating_meta)
+    function scoreTierClass(sVal, isOperator) {
+        if (sVal === null || isNaN(sVal) || sVal <= 0) return 'score-text--zero';
+        if (isOperator) {
+            if (sVal >= 13) return 'score-text--high';
+            if (sVal >= 8) return 'score-text--med_high';
+            if (sVal >= 5) return 'score-text--low';
+            return 'score-text--zero';
+        }
+        if (sVal >= 3.50) return 'score-text--high';
+        if (sVal >= 2.75) return 'score-text--med_high';
+        if (sVal >= 2.00) return 'score-text--med_low';
+        return 'score-text--low';
+    }
+    var SCORE_TEXT_CLASSES = 'score-text--zero score-text--low score-text--med_low score-text--med_high score-text--high';
+
 
     function renderGradeDistribution() {
         var isOp = activeGradeGroup === 'OPERATOR';
@@ -837,7 +855,7 @@ function initAppraisalDashboard() {
                 dominantName = 'Kurang';
                 dominantPct = pctK;
             }
-            $('#txt_dominant_grade').html('<i class="fas fa-info-circle text-primary mr-1"></i> Predikat Dominan: <strong>' + dominantName + '</strong> (' + dominantPct.toFixed(0) + '%)');
+            $('#txt_dominant_grade').html('<i class="fas fa-info-circle text-muted mr-1"></i> Predikat Dominan: <strong>' + dominantName + '</strong> (' + dominantPct.toFixed(0) + '%)');
         } else {
             $('#apd_grade_content').hide();
             $('#apd_grade_empty').show();
@@ -936,19 +954,30 @@ function initAppraisalDashboard() {
                 var avgScore = metrics.avg_final_score !== null && metrics.avg_final_score !== undefined
                     ? Number(metrics.avg_final_score).toFixed(2)
                     : '-';
-                $('#kpi_avg_score').text(avgScore);
+                $('#kpi_avg_score').text(avgScore).removeClass('apd-tone-pri ' + SCORE_TEXT_CLASSES).addClass(avgScore !== '-' ? scoreTierClass(parseFloat(avgScore), activeGradeGroup === 'OPERATOR') : 'score-text--zero');
 
                 if (avgScore !== '-') {
                     var sVal = parseFloat(avgScore);
-                    var gTxt;
+                    var gTxt, gCls;
                     if (activeGradeGroup === 'OPERATOR') {
-                        gTxt = sVal >= 13 ? 'Predikat: Sangat Baik' : (sVal >= 8 ? 'Predikat: Baik' : 'Predikat: Kurang');
+                        if (sVal >= 13) { gTxt = 'Predikat: Sangat Baik'; gCls = 'score-text--high'; }
+                        else if (sVal >= 8) { gTxt = 'Predikat: Baik'; gCls = 'score-text--med_high'; }
+                        else { gTxt = 'Predikat: Kurang'; gCls = 'score-text--low'; }
                     } else {
-                        gTxt = sVal >= 3.50 ? 'Predikat: Sangat Baik' : (sVal >= 2.75 ? 'Predikat: Baik' : (sVal >= 2.00 ? 'Predikat: Cukup' : 'Predikat: Kurang'));
+                        if (sVal >= 3.50) { gTxt = 'Predikat: Sangat Baik'; gCls = 'score-text--high'; }
+                        else if (sVal >= 2.75) { gTxt = 'Predikat: Baik'; gCls = 'score-text--med_high'; }
+                        else if (sVal >= 2.00) { gTxt = 'Predikat: Cukup'; gCls = 'score-text--med_low'; }
+                        else { gTxt = 'Predikat: Kurang'; gCls = 'score-text--low'; }
                     }
-                    $('#kpi_avg_grade').text(gTxt);
+                    $('#kpi_avg_grade')
+                        .removeClass('text-muted ' + SCORE_TEXT_CLASSES)
+                        .addClass(gCls + ' font-weight-bold')
+                        .text(gTxt);
                 } else {
-                    $('#kpi_avg_grade').text('Belum ada form selesai');
+                    $('#kpi_avg_grade')
+                        .removeClass('font-weight-bold ' + SCORE_TEXT_CLASSES)
+                        .addClass('text-muted')
+                        .text('Belum ada form selesai');
                 }
 
                 // 2.3 Predicate Distribution & Proportion Ribbon (Scoped to activeGradeGroup)
@@ -1000,15 +1029,15 @@ function initAppraisalDashboard() {
                         var pVal = parseFloat(d.percent || 0.0);
                         var wipBarPct = totalVal > 0 ? Math.min(100 - pVal, (inProgVal / totalVal) * 100) : 0.0;
                         var avgDivScore = d.avg_score !== null && d.avg_score !== undefined ? Number(d.avg_score).toFixed(2) : '-';
-                        var avgColor = avgDivScore !== '-' ? 'apd-tone-pri font-weight-bold' : 'text-muted';
+                        var avgColor = avgDivScore !== '-' ? scoreTierClass(parseFloat(avgDivScore), activeGradeGroup === 'OPERATOR') + ' font-weight-bold' : 'score-text--zero';
 
                         var rowHtml = '<tr class="apd-div-row" data-division-id="' + divId + '" title="Klik untuk memfilter tabel ke divisi ' + esc(d.division_name) + '">' +
-                            '<td class="font-weight-bold text-dark px-2 py-1 text-truncate" style="max-width: 180px;" title="' + esc(d.division_name) + '">' + esc(d.division_name) + '</td>' +
+                            '<td class="font-weight-bold text-dark px-2 py-1 text-truncate" style="max-width: 120px;" title="' + esc(d.division_name) + '">' + esc(d.division_name) + '</td>' +
                             '<td class="text-center text-dark font-weight-bold px-1 py-1">' + totalVal + '</td>' +
-                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (penilaianVal > 0 ? 'text-warning font-weight-bold' : 'text-muted') + '" data-status="PENILAIAN">' + penilaianVal + '</td>' +
-                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (submitPenilaianVal > 0 ? 'text-warning font-weight-bold' : 'text-muted') + '" data-status="SUBMIT_PENILAIAN">' + submitPenilaianVal + '</td>' +
-                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (reviewReviewerVal > 0 ? 'text-info font-weight-bold' : 'text-muted') + '" data-status="REVIEW">' + reviewReviewerVal + '</td>' +
-                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (pendingAckVal > 0 ? 'text-primary font-weight-bold' : 'text-muted') + '" data-status="SUBMIT_REVIEW">' + pendingAckVal + '</td>' +
+                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (penilaianVal > 0 ? 'apd-tone-warn font-weight-bold' : 'text-muted') + '" data-status="PENILAIAN">' + penilaianVal + '</td>' +
+                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (submitPenilaianVal > 0 ? 'apd-tone-warn font-weight-bold' : 'text-muted') + '" data-status="SUBMIT_PENILAIAN">' + submitPenilaianVal + '</td>' +
+                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (reviewReviewerVal > 0 ? 'apd-tone-info font-weight-bold' : 'text-muted') + '" data-status="REVIEW">' + reviewReviewerVal + '</td>' +
+                            '<td class="text-center px-1 py-1 apd-div-cell-filter ' + (pendingAckVal > 0 ? 'apd-tone-blue font-weight-bold' : 'text-muted') + '" data-status="SUBMIT_REVIEW">' + pendingAckVal + '</td>' +
                             '<td class="text-center apd-tone-ok font-weight-bold px-1 py-1 apd-div-cell-filter" data-status="FINAL">' + finalVal + '</td>' +
                             '<td class="px-2 py-1">' +
                                 '<div class="d-flex align-items-center" style="gap: 6px;">' +
@@ -1016,7 +1045,7 @@ function initAppraisalDashboard() {
                                         '<div class="apd-prog-fill-ok" style="width:' + pVal + '%;"></div>' +
                                         '<div class="apd-prog-fill-wip" style="width:' + wipBarPct.toFixed(1) + '%;"></div>' +
                                     '</div>' +
-                                    '<span class="font-weight-bold text-dark" style="font-size: 13.5px; width: 32px; text-align: right; white-space: nowrap;">' + pVal.toFixed(0) + '%</span>' +
+                                    '<span class="font-weight-bold text-dark" style="font-size: 12px; width: 32px; text-align: right; white-space: nowrap;">' + pVal.toFixed(0) + '%</span>' +
                                 '</div>' +
                             '</td>' +
                             '<td class="text-center px-1 py-1 ' + avgColor + '">' + avgDivScore + '</td>' +
@@ -1031,15 +1060,15 @@ function initAppraisalDashboard() {
                     var overallAvg = metrics.avg_final_score !== null && metrics.avg_final_score !== undefined
                         ? Number(metrics.avg_final_score).toFixed(2)
                         : (sumScoreCount > 0 ? (sumScoreTotal / sumScoreCount).toFixed(2) : '-');
-                    var overallAvgColor = overallAvg !== '-' ? 'apd-tone-pri font-weight-bold' : 'text-muted';
+                    var overallAvgColor = overallAvg !== '-' ? scoreTierClass(parseFloat(overallAvg), activeGradeGroup === 'OPERATOR') + ' font-weight-bold' : 'score-text--zero';
 
                     var tfootHtml = '<tr>' +
                         '<td class="font-weight-bold text-dark text-uppercase px-2 py-1">Total</td>' +
                         '<td class="text-center font-weight-bold text-dark px-1 py-1">' + sumTotal + '</td>' +
-                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumPenilaian > 0 ? 'text-warning' : 'text-muted') + '">' + sumPenilaian + '</td>' +
-                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumSubmitPenilaian > 0 ? 'text-warning' : 'text-muted') + '">' + sumSubmitPenilaian + '</td>' +
-                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumReviewReviewer > 0 ? 'text-info' : 'text-muted') + '">' + sumReviewReviewer + '</td>' +
-                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumPendingAck > 0 ? 'text-primary' : 'text-muted') + '">' + sumPendingAck + '</td>' +
+                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumPenilaian > 0 ? 'apd-tone-warn' : 'text-muted') + '">' + sumPenilaian + '</td>' +
+                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumSubmitPenilaian > 0 ? 'apd-tone-warn' : 'text-muted') + '">' + sumSubmitPenilaian + '</td>' +
+                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumReviewReviewer > 0 ? 'apd-tone-info' : 'text-muted') + '">' + sumReviewReviewer + '</td>' +
+                        '<td class="text-center font-weight-bold px-1 py-1 ' + (sumPendingAck > 0 ? 'apd-tone-blue' : 'text-muted') + '">' + sumPendingAck + '</td>' +
                         '<td class="text-center apd-tone-ok font-weight-bold px-1 py-1">' + sumFinalized + '</td>' +
                         '<td class="px-2 py-1">' +
                             '<div class="d-flex align-items-center" style="gap: 6px;">' +
@@ -1047,7 +1076,7 @@ function initAppraisalDashboard() {
                                     '<div class="apd-prog-fill-ok" style="width: ' + overallPct + '%;"></div>' +
                                     '<div class="apd-prog-fill-wip" style="width: ' + overallWipPct.toFixed(1) + '%;"></div>' +
                                 '</div>' +
-                                '<span class="font-weight-bold text-dark" style="font-size: 13.5px; width: 32px; text-align: right; white-space: nowrap;">' + overallPct.toFixed(0) + '%</span>' +
+                                '<span class="font-weight-bold text-dark" style="font-size: 12px; width: 32px; text-align: right; white-space: nowrap;">' + overallPct.toFixed(0) + '%</span>' +
                             '</div>' +
                         '</td>' +
                         '<td class="text-center font-weight-bold px-1 py-1 ' + overallAvgColor + '">' + overallAvg + '</td>' +

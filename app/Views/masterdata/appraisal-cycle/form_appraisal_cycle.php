@@ -62,46 +62,63 @@
                 <!-- Deadlines -->
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label for="deadline_filling">Due Pengisian (Atasan)</label>
+                        <label for="deadline_filling">Tgl Pengisian <span class="required text-danger">*</span></label>
                         <div class="input-icon">
-                            <input type="text" class="form-control datepicker" id="deadline_filling" name="deadline_filling" placeholder="DD-Mmm-YYYY">
+                            <input type="text" class="form-control datepicker" id="deadline_filling" name="deadline_filling" placeholder="DD-Mmm-YYYY" required>
                             <span class="input-icon-addon"><i class="fa fa-calendar"></i></span>
                         </div>
-                        <small class="form-text text-muted" style="font-size:11px;">Batas pengisian Atasan</small>
                         <small class="form-text text-danger" id="error_deadline_filling"></small>
                     </div>
                 </div>
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label for="deadline_review">Due Peninjau (Reviewer)</label>
+                        <label for="deadline_review">Tgl Peninjauan <span class="required text-danger">*</span></label>
                         <div class="input-icon">
-                            <input type="text" class="form-control datepicker" id="deadline_review" name="deadline_review" placeholder="DD-Mmm-YYYY">
+                            <input type="text" class="form-control datepicker" id="deadline_review" name="deadline_review" placeholder="DD-Mmm-YYYY" required>
                             <span class="input-icon-addon"><i class="fa fa-calendar"></i></span>
                         </div>
-                        <small class="form-text text-muted" style="font-size:11px;">Batas peninjauan oleh reviewer</small>
                         <small class="form-text text-danger" id="error_deadline_review"></small>
                     </div>
                 </div>
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label for="deadline_reading">Due Pembacaan (Karyawan)</label>
+                        <label for="deadline_reading">Tgl Pembacaan Karyawan <span class="required text-danger">*</span></label>
                         <div class="input-icon">
-                            <input type="text" class="form-control datepicker" id="deadline_reading" name="deadline_reading" placeholder="DD-Mmm-YYYY">
+                            <input type="text" class="form-control datepicker" id="deadline_reading" name="deadline_reading" placeholder="DD-Mmm-YYYY" required>
                             <span class="input-icon-addon"><i class="fa fa-calendar"></i></span>
                         </div>
-                        <small class="form-text text-muted" style="font-size:11px;">Batas konfirmasi Karyawan</small>
                         <small class="form-text text-danger" id="error_deadline_reading"></small>
                     </div>
                 </div>
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label for="deadline_override">Masa Tenggang / Override HR</label>
+                        <label for="deadline_override">Tgl Masa Intervensi <span class="required text-danger">*</span></label>
                         <div class="input-icon">
-                            <input type="text" class="form-control datepicker" id="deadline_override" name="deadline_override" placeholder="DD-Mmm-YYYY">
+                            <input type="text" class="form-control datepicker" id="deadline_override" name="deadline_override" placeholder="DD-Mmm-YYYY" required>
                             <span class="input-icon-addon"><i class="fa fa-calendar"></i></span>
                         </div>
-                        <small class="form-text text-muted" style="font-size:11px;">Batas rekonsiliasi HR</small>
                         <small class="form-text text-danger" id="error_deadline_override"></small>
+                    </div>
+                </div>
+                <!-- Periode Bulan Rekap Absen -->
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="attendance_start_date">Bulan Mulai Rekap Absen <span class="required text-danger">*</span></label>
+                        <div class="input-icon">
+                            <input type="text" class="form-control datepicker-year" id="attendance_start_date" name="attendance_start_date" placeholder="Mmm-YYYY" autocomplete="off" required>
+                            <span class="input-icon-addon"><i class="fa fa-calendar"></i></span>
+                        </div>
+                        <small class="form-text text-danger" id="error_attendance_start_date"></small>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label for="attendance_end_date">Bulan Selesai Rekap Absen <span class="required text-danger">*</span></label>
+                        <div class="input-icon">
+                            <input type="text" class="form-control datepicker-year" id="attendance_end_date" name="attendance_end_date" placeholder="Mmm-YYYY" autocomplete="off" required>
+                            <span class="input-icon-addon"><i class="fa fa-calendar"></i></span>
+                        </div>
+                        <small class="form-text text-danger" id="error_attendance_end_date"></small>
                     </div>
                 </div>
 

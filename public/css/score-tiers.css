@@ -1,0 +1,41 @@
+/* 5-tier score predicate palette (strict). Mirror of app/Config/ScoreTiers.php */
+:root {
+    --score-zero-solid: #9CA3AF;     --score-zero-on: #111827;     --score-zero-bg: #F3F4F6;     --score-zero-border: #D1D5DB;     --score-zero-text: #4B5563;
+    --score-low-solid: #ADEBAF;      --score-low-on: #14591A;      --score-low-bg: #EAFAEB;      --score-low-border: #ADEBAF;      --score-low-text: #14591A;
+    --score-med_low-solid: #72DD76;  --score-med_low-on: #0F4513;  --score-med_low-bg: #ADEBAF;  --score-med_low-border: #72DD76;  --score-med_low-text: #0F4513;
+    --score-med_high-solid: #31CE36; --score-med_high-on: #06280A; --score-med_high-bg: #31CE36; --score-med_high-border: #25A829; --score-med_high-text: #06280A;
+    --score-high-solid: #1B7A1F;     --score-high-on: #FFFFFF;     --score-high-bg: #1B7A1F;     --score-high-border: #14591A;     --score-high-text: #FFFFFF;
+    --score-high-plain: #1B7A1F;
+}
+
+.dark, [data-theme="dark"] {
+    --score-zero-bg: #1F2937;     --score-zero-text: #D1D5DB;
+    --score-low-bg: #0D290F;      --score-low-text: #D4F7D6;
+    --score-med_low-bg: #123B15;  --score-med_low-text: #ADEBAF;
+    --score-med_high-bg: #164E1A; --score-med_high-text: #72DD76;
+    --score-high-bg: #1B7A1F;     --score-high-text: #FFFFFF;
+    --score-high-plain: #D4F7D6;
+}
+
+/* Badge / chip / tinted cell */
+.score-pill--zero,    .score-cell--zero    { background: var(--score-zero-bg) !important;     border-color: var(--score-zero-border) !important;     color: var(--score-zero-text) !important; }
+.score-pill--low,     .score-cell--low     { background: var(--score-low-bg) !important;      border-color: var(--score-low-border) !important;      color: var(--score-low-text) !important; }
+.score-pill--med_low, .score-cell--med_low { background: var(--score-med_low-bg) !important;  border-color: var(--score-med_low-border) !important;  color: var(--score-med_low-text) !important; }
+.score-pill--med_high,.score-cell--med_high{ background: var(--score-med_high-bg) !important; border-color: var(--score-med_high-border) !important; color: var(--score-med_high-text) !important; }
+.score-pill--high,    .score-cell--high    { background: var(--score-high-bg) !important;     border-color: var(--score-high-border) !important;     color: var(--score-high-text) !important; }
+
+/* Plain text / icon (never solid yellow/lime/grey) */
+.score-text--zero     { color: var(--score-zero-text) !important; }
+.score-text--low      { color: var(--score-low-text) !important; }
+.score-text--med_low  { color: var(--score-med_low-text) !important; }
+.score-text--med_high { color: var(--score-med_high-text) !important; }
+.score-text--high     { color: var(--score-high-plain) !important; }
+
+/* Solid fills: bars, dots, filled pills */
+.score-solid--zero     { background: var(--score-zero-solid);     color: var(--score-zero-on); }
+.score-solid--low      { background: var(--score-low-solid);      color: var(--score-low-on); }
+.score-solid--med_low  { background: var(--score-med_low-solid);  color: var(--score-med_low-on); }
+.score-solid--med_high { background: var(--score-med_high-solid); color: var(--score-med_high-on); }
+.score-solid--high     { background: var(--score-high-solid);     color: var(--score-high-on); }
+
+.score-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }

@@ -75,21 +75,47 @@ class Validation
             ],
         ],
         'deadline_filling' => [
-            'label'  => 'Deadline Pengisian',
-            'rules'  => 'permit_empty',
+            'label'  => 'Tanggal Pengisian',
+            'rules'  => 'required',
+            'errors' => [
+                'required' => 'Mohon mengisi {field} dahulu',
+            ],
         ],
         'deadline_review' => [
-            'label'  => 'Deadline Review',
-            'rules'  => 'permit_empty',
+            'label'  => 'Tanggal Peninjauan',
+            'rules'  => 'required',
+            'errors' => [
+                'required' => 'Mohon mengisi {field} dahulu',
+            ],
         ],
         'deadline_reading' => [
-            'label'  => 'Deadline Pembacaan',
-            'rules'  => 'permit_empty',
+            'label'  => 'Tanggal Pembacaan Karyawan',
+            'rules'  => 'required',
+            'errors' => [
+                'required' => 'Mohon mengisi {field} dahulu',
+            ],
         ],
         'deadline_override' => [
-            'label'  => 'Deadline Masa Tenggang HR',
-            'rules'  => 'permit_empty',
+            'label'  => 'Tanggal Masa Intervensi',
+            'rules'  => 'required',
+            'errors' => [
+                'required' => 'Mohon mengisi {field} dahulu',
+            ],
         ],
+        'attendance_start_date' => [
+            'label' => 'Bulan Mulai Rekap Absen',
+            'rules' => 'required',
+            'errors' => [
+                'required' => 'Mohon mengisi {field} dahulu',
+            ],
+        ],
+        'attendance_end_date' => [
+            'label' => 'Bulan Selesai Rekap Absen',
+            'rules' => 'required',
+            'errors' => [
+                'required' => 'Mohon mengisi {field} dahulu',
+            ],
+        ]
     ];
 
     public $appraisal_template = [

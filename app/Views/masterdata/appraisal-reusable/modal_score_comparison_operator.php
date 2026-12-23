@@ -121,14 +121,14 @@
                             <th rowspan="2" style="width: 50px; text-align: center; vertical-align: middle;">No</th>
                             <th rowspan="2" style="width: 35%; vertical-align: middle;">Aspek Penilaian</th>
                             <th rowspan="2" style="width: 10%; text-align: center; vertical-align: middle;">Bobot</th>
-                            <th colspan="2" style="text-align: center; background: #eff6ff; border-left: 1px solid #bfdbfe;">PENILAI</th>
-                            <th colspan="2" style="text-align: center; background: #f0fdf4; border-left: 1px solid #bbf7d0;">REVIEWER</th>
+                            <th colspan="2" style="text-align: center; background: #f1f5f9; border-left: 1px solid #cbd5e1;">PENILAI</th>
+                            <th colspan="2" style="text-align: center; background: #f1f5f9; border-left: 1px solid #cbd5e1;">REVIEWER</th>
                         </tr>
                         <tr>
-                            <th style="width: 12.5%; text-align: center; background: #eff6ff; border-left: 1px solid #bfdbfe;">Skor</th>
-                            <th style="width: 12.5%; text-align: center; background: #eff6ff;">Nilai</th>
-                            <th style="width: 12.5%; text-align: center; background: #f0fdf4; border-left: 1px solid #bbf7d0;">Skor</th>
-                            <th style="width: 12.5%; text-align: center; background: #f0fdf4;">Nilai</th>
+                            <th style="width: 12.5%; text-align: center; background: #f1f5f9; border-left: 1px solid #cbd5e1;">Skor</th>
+                            <th style="width: 12.5%; text-align: center; background: #f1f5f9;">Nilai</th>
+                            <th style="width: 12.5%; text-align: center; background: #f1f5f9; border-left: 1px solid #cbd5e1;">Skor</th>
+                            <th style="width: 12.5%; text-align: center; background: #f1f5f9;">Nilai</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -157,7 +157,7 @@
                                     <td class="text-center align-middle font-weight-bold" style="background: #f8fafc; border-left: 1px solid var(--ap-line-soft);">
                                         <?= $es !== null ? (round($es) == $es ? (int)$es : number_format($es, 1)) : '-' ?>
                                     </td>
-                                    <td class="text-center align-middle font-weight-bold text-primary" style="background: #f8fafc;">
+                                    <td class="text-center align-middle font-weight-bold" style="background: #f8fafc;">
                                         <?= $en !== null ? (round($en) == $en ? (int)$en : number_format($en, 1)) : '-' ?>
                                     </td>
 
@@ -169,7 +169,7 @@
                                             <span class="text-muted">-</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="text-center align-middle font-weight-bold text-success" style="background: #fdfefe;">
+                                    <td class="text-center align-middle font-weight-bold" style="background: #fdfefe;">
                                         <?php if ($isReviewed && $gn !== null): ?>
                                             <?= round($gn) == $gn ? (int)$gn : number_format($gn, 1) ?>
                                         <?php else: ?>
@@ -190,13 +190,13 @@
                                 <td class="text-center align-middle" style="border-left: 1px solid #cbd5e1;">
                                     <?= round($totEvalSkor) == $totEvalSkor ? (int)$totEvalSkor : number_format($totEvalSkor, 1) ?>
                                 </td>
-                                <td class="text-center align-middle text-primary">
+                                <td class="text-center align-middle <?= esc(appraisal_rating_meta($totEvalNilai > 0 ? (float) $totEvalNilai : null, true)['text_class']) ?>">
                                     <?= round($totEvalNilai) == $totEvalNilai ? (int)$totEvalNilai : number_format($totEvalNilai, 1) ?>
                                 </td>
                                 <td class="text-center align-middle" style="border-left: 1px solid #cbd5e1;">
                                     <?= $isReviewed ? (round($totGmSkor) == $totGmSkor ? (int)$totGmSkor : number_format($totGmSkor, 1)) : '-' ?>
                                 </td>
-                                <td class="text-center align-middle text-success">
+                                <td class="text-center align-middle <?= esc(appraisal_rating_meta($isReviewed && $totGmNilai > 0 ? (float) $totGmNilai : null, true)['text_class']) ?>">
                                     <?= $isReviewed ? (round($totGmNilai) == $totGmNilai ? (int)$totGmNilai : number_format($totGmNilai, 1)) : '-' ?>
                                 </td>
                             </tr>
@@ -227,8 +227,8 @@
                         <tr>
                             <th style="width: 50px; text-align: center;">No</th>
                             <th style="width: 65%;">Kriteria</th>
-                            <th style="width: 15%; text-align: center; background: #eff6ff;">Penilai</th>
-                            <th style="width: 15%; text-align: center; background: #f0fdf4;">Peninjau</th>
+                            <th style="width: 15%; text-align: center; background: #f1f5f9;">Penilai</th>
+                            <th style="width: 15%; text-align: center; background: #f1f5f9;">Peninjau</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -252,10 +252,10 @@
                                                 <?php if (!empty($evalOther) || !empty($reviewerOther)): ?>
                                                     <div class="small mt-1 text-muted">
                                                         <?php if (!empty($evalOther)): ?>
-                                                            <div><span class="font-weight-bold text-primary">Penilai:</span> <?= esc($evalOther) ?></div>
+                                                            <div><span class="font-weight-bold">Penilai:</span> <?= esc($evalOther) ?></div>
                                                         <?php endif; ?>
                                                         <?php if ($isReviewed && !empty($reviewerOther) && $reviewerOther !== $evalOther): ?>
-                                                            <div><span class="font-weight-bold text-success">Reviewer:</span> <?= esc($reviewerOther) ?></div>
+                                                            <div><span class="font-weight-bold">Reviewer:</span> <?= esc($reviewerOther) ?></div>
                                                         <?php endif; ?>
                                                     </div>
                                                 <?php else: ?>
@@ -358,12 +358,12 @@
     font-size: 14px;
 }
 .operator-comparison-chip.is-checked {
-    background: #eff6ff;
+    background: #f1f5f9;
     border: 2px solid #3b82f6;
     color: #1e40af;
 }
 .operator-comparison-chip.is-checked-reviewer {
-    background: #f0fdf4;
+    background: #f1f5f9;
     border: 2px solid #22c55e;
     color: #166534;
 }

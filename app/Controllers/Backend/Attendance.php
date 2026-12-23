@@ -60,11 +60,23 @@ class Attendance extends BaseController
                 // TODO : Get Employee Access
                 $empList = $this->access->getEmployeeData();
 
+                $date       = null;
+                $startInput = null;
+                $endInput   = null;
+                
                 foreach ($post['form'] as $value) {
                     if (!empty($value['value'])) {
                         if ($value['name'] === "date") {
                             $datetime = urldecode($value['value']);
                             $date = explode(" - ", $datetime);
+                        }
+
+                        if($value['name'] === "attendance_start_date"){
+                            $startInput = urldecode(($value['value']));
+                        }
+
+                        if($value['name'] === "attendance_end_date"){
+                            $endInput = urldecode(($value['value']));
                         }
 
                         if ($value['name'] === "md_employee_id") {
@@ -100,8 +112,30 @@ class Attendance extends BaseController
                 }
 
                 //* Get Date Range
-                $dateStart = isset($date) ? date('Y-m-d', strtotime($date[0])) : date('Y-m-d');
-                $dateEnd = isset($date) ? date('Y-m-d', strtotime($date[1])) : date('Y-m-d');
+                if (!empty($date)){
+                    // Old mechanism falls here
+                    $dateStart = isset($date) ? date('Y-m-d', strtotime($date[0])) : date('Y-m-d');
+                    $dateEnd = isset($date) ? date('Y-m-d', strtotime($date[1])) : date('Y-m-d');
+                } else if($startInput || $endInput){
+                    $startStr = $startInput?? $endInput;
+                    $endStr = $endInput?? $startInput;
+                    $dateStart = date('Y-m-01', strtotime(("01-".$startStr)));
+                    $dateEnd = date ('Y-m-t', strtotime(("01-".$endStr)));
+
+                    // Do I even needed this? I think ill just put up a guard in the js
+                    if($dateStart > $dateEnd){
+                        $newStart = date('Y-m-01', strtotime($dateEnd));
+                        $newEnd = date('Y-m-t', strtotime($dateStart));
+                        $dateStart = $newStart;
+                        $dateEnd = $newEnd;
+                    }
+                } else {
+                    $dateStart = date('Y-m-d');
+                    $dateEnd   = date('Y-m-d');
+                }
+                // Old Mechanism
+                // $dateStart = isset($date) ? date('Y-m-d', strtotime($date[0])) : date('Y-m-d');
+                // $dateEnd = isset($date) ? date('Y-m-d', strtotime($date[1])) : date('Y-m-d');
                 $dateRange = getDatesFromRange($dateStart, $dateEnd, [], 'Y-m-d', 'all');
 
                 $whereClause = "md_employee.md_status_id IN ('{$this->Status_PERMANENT}', '{$this->Status_PROBATION}', '{$this->Status_KONTRAK}', '{$this->Status_MAGANG}', '{$this->Status_FREELANCE}')";
@@ -182,9 +216,6 @@ class Attendance extends BaseController
         $post = $this->request->getPost();
 
         $mEmployee = new M_Employee($this->request);
-        $mAbsent = new M_Absent($this->request);
-        $mHoliday = new M_Holiday($this->request);
-        $mAttendance = new M_Attendance($this->request);
 
         $periode = date('m-Y', strtotime($post['periode']));
         $md_branch_id = isset($post['md_branch_id']) ? $post['md_branch_id'] : null;
@@ -226,19 +257,19 @@ class Attendance extends BaseController
             'A' => ['text' => 'No'],
             'B' => ['text' => 'NIK'],
             'C' => ['text' => 'Nama'],
-            'D' => ['text' => 'Sakit', 'submissiontype' => $mAbsent->Pengajuan_Sakit],
-            'E' => ['text' => 'Cuti', 'submissiontype' => $mAbsent->Pengajuan_Cuti],
-            'F' => ['text' => 'Ijin', 'submissiontype' => $mAbsent->Pengajuan_Ijin],
-            'G' => ['text' => 'I. Resmi', 'submissiontype' => $mAbsent->Pengajuan_Ijin_Resmi],
-            'H' => ['text' => 'Alpa', 'submissiontype' => $mAbsent->Pengajuan_Alpa],
-            'I' => ['text' => 'TK 1 Hari', 'submissiontype' => $mAbsent->Pengajuan_Tugas_Kantor],
-            'J' => ['text' => 'Penugasan', 'submissiontype' => $mAbsent->Pengajuan_Penugasan],
-            'K' => ['text' => 'TK 1/2 Hari', 'submissiontype' => $mAbsent->Pengajuan_Tugas_Kantor_setengah_Hari],
-            'L' => ['text' => 'Telat < 30 MNT'],
-            'M' => ['text' => 'Telat > 30 MNT'],
-            'N' => ['text' => 'Pulang Cepat', 'submissiontype' => $mAbsent->Pengajuan_Pulang_Cepat],
-            'O' => ['text' => 'Lupa Absen Masuk', 'submissiontype' => $mAbsent->Pengajuan_Lupa_Absen_Masuk],
-            'P' => ['text' => 'Lupa Absen Pulang', 'submissiontype' => $mAbsent->Pengajuan_Lupa_Absen_Pulang],
+            'D' => ['text' => 'Sakit',            'key' => 'sakit'],
+            'E' => ['text' => 'Cuti',             'key' => 'cuti'],
+            'F' => ['text' => 'Ijin',             'key' => 'ijin'],
+            'G' => ['text' => 'I. Resmi',         'key' => 'ijin_resmi'],
+            'H' => ['text' => 'Alpa',             'key' => 'alpa'],
+            'I' => ['text' => 'TK 1 Hari',        'key' => 'tk_full'],
+            'J' => ['text' => 'Penugasan',        'key' => 'penugasan'],
+            'K' => ['text' => 'TK 1/2 Hari',      'key' => 'tk_half'],
+            'L' => ['text' => 'Telat < 30 MNT',   'key' => 'telat_lt_30'],
+            'M' => ['text' => 'Telat > 30 MNT',   'key' => 'telat_gt_30'],
+            'N' => ['text' => 'Pulang Cepat',     'key' => 'pulang_cepat'],
+            'O' => ['text' => 'Lupa Absen Masuk', 'key' => 'lupa_masuk'],
+            'P' => ['text' => 'Lupa Absen Pulang','key' => 'lupa_pulang'],
         ];
 
         foreach ($headers as $cell => $info) {
@@ -278,9 +309,11 @@ class Attendance extends BaseController
         }
 
         $sql = $builder->orderBy('md_employee.nik', 'ASC')->findAll();
-
-        $holiday = $mHoliday->getHolidayDate();
-        $holidays = implode(", ", $holiday);
+        $empIds = array_map(fn($r) => (int) $r->md_employee_id, $sql);
+        $firstDay = date('Y-m-01', strtotime($post['periode']));
+        $lastDay = date('Y-m-t', strtotime($post['periode']));
+        $attService = new \App\Services\AttendanceServices((int) ($this->access->getSessionUser()?? 0), 0);
+        $summary = $attService->getSummaryMatrix($empIds, $firstDay, $lastDay);
 
         $number = 1;
         $numrow = 5;
@@ -296,37 +329,12 @@ class Attendance extends BaseController
             $sheet->setCellValue('C' . $numrow, $row->fullname);
             $sheet->getStyle('C' . $numrow)->applyFromArray($style_row);
 
+            $counts = $summary['matrix'][(int) $row->md_employee_id][$periode] ?? [];
+
             foreach ($headers as $cell => $info) {
-                if (($info['text'] != "Telat < 30 MNT" && $info['text'] != "Telat > 30 MNT") && !isset($info['submissiontype'])) continue;
+                if (!isset($info['key'])) continue;
 
-                if (isset($info['submissiontype'])) {
-                    $whereClause = "v_all_submission.md_employee_id = {$row->md_employee_id}
-                    AND v_all_submission.isagree = '{$this->LINESTATUS_Disetujui}'
-                    AND DATE_FORMAT(v_all_submission.date, '%m-%Y') = '{$periode}'
-                    AND v_all_submission.submissiontype = {$info['submissiontype']}";
-                    $trx = count($mAbsent->getAllSubmission($whereClause)->getResult());
-                } else {
-                    if ($info['text'] == "Telat < 30 MNT") {
-                        $whereClause = "(v_attendance.clock_in >= COALESCE(ADDTIME(mwd.startwork, '00:01:00'), '08:01:00') AND v_attendance.clock_in < COALESCE(ADDTIME(mwd.startwork, '00:31:00'), '08:31:00'))";
-                    } else {
-                        $whereClause = "v_attendance.clock_in >= COALESCE(ADDTIME(mwd.startwork, '00:31:00'), '08:31:00')";
-                    }
-
-                    $whereClause .= " AND v_attendance.md_employee_id = {$row->md_employee_id}
-                                      AND DATE_FORMAT(v_attendance.date, '%m-%Y') = '{$periode}'
-                                      AND DATE(v_attendance.date) NOT IN ({$holidays})
-                                      AND mwd.md_work_detail_id IS NOT NULL
-                                      AND NOT EXISTS (SELECT 1
-                                                      FROM trx_absent a
-                                                      LEFT JOIN trx_absent_detail ad ON a.trx_absent_id = ad.trx_absent_id
-                                                      WHERE a.md_employee_id = {$row->md_employee_id}
-                                                      AND a.submissiontype = {$mAbsent->Pengajuan_Tugas_Kantor_setengah_Hari}
-                                                      AND ad.isagree = '{$this->LINESTATUS_Disetujui}'
-                                                      AND DATE(ad.date) = DATE(v_attendance.date)
-                                                      AND TIME_FORMAT(a.startdate, '%H:%i') <= '12:00')";
-
-                    $trx = count($mAttendance->getAttendance($whereClause)->getResult());
-                }
+                $trx = $counts[$info['key']] ?? 0;
 
                 $sheet->setCellValue($cell . $numrow, '-');
                 $sheet->getStyle($cell . $numrow)->applyFromArray($style_no_trx);

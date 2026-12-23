@@ -1,12 +1,14 @@
 <?php
     helper('appraisal_view');
 
-    $displayMode  = $display_mode ?? 'edit';
-    $userMode     = $user_mode ?? '';
-    $periodeText  = appraisal_format_period($cycle ?? null);
-    $curSt        = $appraisal->status ?? \App\Models\M_Appraisal::STATUS_PENILAIAN;
-    $statusLabel  = \App\Models\M_Appraisal::getStatusLabel($curSt);
-    $isDraftSt    = ($curSt === \App\Models\M_Appraisal::STATUS_PENILAIAN || strpos($curSt, 'DRAFT') !== false);
+    $displayMode       = $display_mode ?? 'edit';
+    $userMode          = $user_mode ?? '';
+    $periodeText       = appraisal_format_period($cycle ?? null);
+    $curSt             = $appraisal->status ?? \App\Models\M_Appraisal::STATUS_PENILAIAN;
+    $statusLabel       = \App\Models\M_Appraisal::getStatusLabel($curSt);
+    $isDraftSt         = ($curSt === \App\Models\M_Appraisal::STATUS_PENILAIAN || strpos($curSt, 'DRAFT') !== false);
+    $appraisalId       = (int) ($appraisal_id ?? ($appraisal->md_appraisal_id ?? 0));
+    $canShowAttendance = ($displayMode === 'edit') && empty($is_preview) && $appraisalId > 0;
 ?>
 
 <!-- I. INFORMASI KARYAWAN & SIKLUS EVALUASI -->
@@ -36,15 +38,22 @@
         </div>
 
         <?php if ($displayMode === 'edit'): ?>
-            <?php if (! empty($is_preview)): ?>
-                <button type="button" data-dismiss="modal" class="btn btn-sm btn-close-preview">
-                    <i class="fas fa-times mr-1" aria-hidden="true"></i> Tutup Pratinjau
-                </button>
-            <?php else: ?>
-                <button type="button" onclick="$('.close_form').click();" class="btn btn-sm btn-close-preview">
-                    <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Kembali ke Daftar Tugas
-                </button>
-            <?php endif; ?>
+            <div class="d-flex align-items-center" style="gap: 8px;">
+                <?php if ($canShowAttendance): ?>
+                    <button type="button" class="btn btn-sm btn-close-preview" onclick="showAttendanceSummaryModal('<?= $appraisalId ?>')">
+                        <i class="fas fa-user-clock mr-1" aria-hidden="true"></i> Rekap Absensi
+                    </button>
+                <?php endif; ?>
+                <?php if (! empty($is_preview)): ?>
+                    <button type="button" data-dismiss="modal" class="btn btn-sm btn-close-preview">
+                        <i class="fas fa-times mr-1" aria-hidden="true"></i> Tutup Pratinjau
+                    </button>
+                <?php else: ?>
+                    <button type="button" onclick="$('.close_form').click();" class="btn btn-sm btn-close-preview">
+                        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Kembali ke Daftar Tugas
+                    </button>
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
     </div>
 

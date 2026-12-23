@@ -39,8 +39,10 @@ class AppraisalCycle extends BaseController
      */
     public function index()
     {
+        $date = format_dmy(date('Y-m-d'), "-");
         $data = [
             'today' => date('d-M-Y'),
+            'date_range' => $date . ' - ' . $date
         ];
 
         return $this->template->render('/masterdata/appraisal-cycle/v_appraisal_cycle', $data);
@@ -98,6 +100,8 @@ class AppraisalCycle extends BaseController
                     $dlReview  = is_object($value) ? ($value->deadline_review ?? null) : ($value['deadline_review'] ?? null);
                     $dlReading = is_object($value) ? ($value->deadline_reading ?? null) : ($value['deadline_reading'] ?? null);
                     $dlOverride= is_object($value) ? ($value->deadline_override ?? null) : ($value['deadline_override'] ?? null);
+                    $attStart  = is_object($value) ? ($value->attendance_start_date ?? null) : ($value['attendance_start_date'] ?? null);
+                    $attEnd    = is_object($value) ? ($value->attendance_end_date ?? null) : ($value['attendance_end_date'] ?? null);
                     $status    = is_object($value) ? ($value->status ?? M_AppraisalCycle::STATUS_DRAFT) : ($value['status'] ?? M_AppraisalCycle::STATUS_DRAFT);
 
                     $number++;
@@ -109,6 +113,8 @@ class AppraisalCycle extends BaseController
                     $dlReviewFormatted   = !empty($dlReview) ? date('d/m/Y', strtotime($dlReview)) : '-';
                     $dlReadingFormatted  = !empty($dlReading) ? date('d/m/Y', strtotime($dlReading)) : '-';
                     $dlOverrideFormatted = !empty($dlOverride) ? date('d/m/Y', strtotime($dlOverride)) : '-';
+                    $attStartFormatted = !empty($attStart) ? date('d/m/Y', strtotime($attStart)) : '-';
+                    $attEndFormatted   = !empty($attEnd) ? date('d/m/Y', strtotime($attEnd)) : '-';
 
                     if ($status === M_AppraisalCycle::STATUS_OPEN) {
                         $statusBadge = '<center><span class="badge badge-success px-2 py-1">OPEN</span></center>';
@@ -134,6 +140,8 @@ class AppraisalCycle extends BaseController
                     $row[] = $dlReviewFormatted;
                     $row[] = $dlReadingFormatted;
                     $row[] = $dlOverrideFormatted;
+                    $row[] = $attStartFormatted;
+                    $row[] = $attEndFormatted;
                     $row[] = $statusBadge;
                     $row[] = $actions;
 
@@ -233,6 +241,25 @@ class AppraisalCycle extends BaseController
         $post['deadline_override'] = !empty($dlOverride) ? date('Y-m-d', strtotime($dlOverride)) : null;
         $post['semester']          = $post['semester'] ?? '1';
 
+        $rawAttStart = $post['attendance_start_date'] ?? null;
+        $rawAttEnd   = $post['attendance_end_date'] ?? null;
+
+        $post['attendance_start_date'] = $this->normalizeAttendanceMonth($rawAttStart, false);
+        $post['attendance_end_date']   = $this->normalizeAttendanceMonth($rawAttEnd, true);
+
+        if (!empty($rawAttStart) && $post['attendance_start_date'] === null) {
+            return $this->response->setJSON([
+                ['error' => true, 'field' => $this->model->table],
+                ['error' => 'error_attendance_start_date', 'field' => 'attendance_start_date', 'label' => 'Format Bulan Mulai Rekap Absen tidak valid.'],
+            ]);
+        }
+        if (!empty($rawAttEnd) && $post['attendance_end_date'] === null) {
+            return $this->response->setJSON([
+                ['error' => true, 'field' => $this->model->table],
+                ['error' => 'error_attendance_end_date', 'field' => 'attendance_end_date', 'label' => 'Format Bulan Selesai Rekap Absen tidak valid.'],
+            ]);
+        }
+
         // 3. Chronological date validation
         $dateError = $this->validateCycleDates($post);
         if ($dateError !== null) {
@@ -274,6 +301,36 @@ class AppraisalCycle extends BaseController
     }
 
     /**
+     * Normalize a month-year ("Jan-2026") or ISO date ("2026-01-01") input
+     * into the first or last day of that month (Y-m-d), returning null on invalid input.
+     */
+    protected function normalizeAttendanceMonth(?string $value, bool $endOfMonth = false): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed)) {
+            $ts = strtotime($trimmed);
+        } elseif (preg_match('/^[A-Za-z]{3}-\d{4}$/', $trimmed)) {
+            $ts = strtotime('01-' . $trimmed);
+        } else {
+            $ts = strtotime($trimmed);
+        }
+
+        if ($ts === false) {
+            return null;
+        }
+
+        return date($endOfMonth ? 'Y-m-t' : 'Y-m-01', $ts);
+    }
+
+    /**
      * Validate cycle date ranges and chronological sequence.
      */
     protected function validateCycleDates(array $post): ?array
@@ -284,6 +341,8 @@ class AppraisalCycle extends BaseController
         $reviewTs   = !empty($post['deadline_review']) ? strtotime($post['deadline_review']) : null;
         $readingTs  = !empty($post['deadline_reading']) ? strtotime($post['deadline_reading']) : null;
         $overrideTs = !empty($post['deadline_override']) ? strtotime($post['deadline_override']) : null;
+        $attStartTs = !empty($post['attendance_start_date']) ? strtotime($post['attendance_start_date']):null;
+        $attEndTs   = !empty($post['attendance_end_date'])? strtotime($post['attendance_end_date']):null;
 
         if ($endTs < $startTs) {
             return [
@@ -296,7 +355,7 @@ class AppraisalCycle extends BaseController
             if ($fillingTs < $startTs || $fillingTs > $endTs) {
                 return [
                     ['error' => true, 'field' => $this->model->table],
-                    ['error' => 'error_deadline_filling', 'field' => 'deadline_filling', 'label' => 'Deadline pengisian harus berada di dalam rentang periode siklus.'],
+                    ['error' => 'error_deadline_filling', 'field' => 'deadline_filling', 'label' => 'Tanggal Pengisian harus berada di dalam rentang periode siklus.'],
                 ];
             }
         }
@@ -305,13 +364,13 @@ class AppraisalCycle extends BaseController
             if ($reviewTs < $startTs || $reviewTs > $endTs) {
                 return [
                     ['error' => true, 'field' => $this->model->table],
-                    ['error' => 'error_deadline_review', 'field' => 'deadline_review', 'label' => 'Deadline review harus berada di dalam rentang periode siklus.'],
+                    ['error' => 'error_deadline_review', 'field' => 'deadline_review', 'label' => 'Tanggal Peninjauan harus berada di dalam rentang periode siklus.'],
                 ];
             }
             if ($fillingTs !== null && $reviewTs < $fillingTs) {
                 return [
                     ['error' => true, 'field' => $this->model->table],
-                    ['error' => 'error_deadline_review', 'field' => 'deadline_review', 'label' => 'Deadline review tidak boleh mendahului deadline pengisian.'],
+                    ['error' => 'error_deadline_review', 'field' => 'deadline_review', 'label' => 'Tanggal Peninjauan tidak boleh mendahului Tanggal Pengisian.'],
                 ];
             }
         }
@@ -320,14 +379,14 @@ class AppraisalCycle extends BaseController
             if ($readingTs < $startTs || $readingTs > $endTs) {
                 return [
                     ['error' => true, 'field' => $this->model->table],
-                    ['error' => 'error_deadline_reading', 'field' => 'deadline_reading', 'label' => 'Deadline pembacaan harus berada di dalam rentang periode siklus.'],
+                    ['error' => 'error_deadline_reading', 'field' => 'deadline_reading', 'label' => 'Tanggal Pembacaan Karyawan harus berada di dalam rentang periode siklus.'],
                 ];
             }
             $prevTs = $reviewTs ?? $fillingTs;
             if ($prevTs !== null && $readingTs < $prevTs) {
                 return [
                     ['error' => true, 'field' => $this->model->table],
-                    ['error' => 'error_deadline_reading', 'field' => 'deadline_reading', 'label' => 'Deadline pembacaan tidak boleh mendahului deadline sebelumnya.'],
+                    ['error' => 'error_deadline_reading', 'field' => 'deadline_reading', 'label' => 'Tanggal Pembacaan Karyawan tidak boleh mendahului tanggal sebelumnya.'],
                 ];
             }
         }
@@ -336,16 +395,22 @@ class AppraisalCycle extends BaseController
             if ($overrideTs < $startTs || $overrideTs > $endTs) {
                 return [
                     ['error' => true, 'field' => $this->model->table],
-                    ['error' => 'error_deadline_override', 'field' => 'deadline_override', 'label' => 'Deadline masa tenggang HR harus berada di dalam rentang periode siklus.'],
+                    ['error' => 'error_deadline_override', 'field' => 'deadline_override', 'label' => 'Tanggal Masa Intervensi harus berada di dalam rentang periode siklus.'],
                 ];
             }
             $prevTs = $readingTs ?? ($reviewTs ?? $fillingTs);
             if ($prevTs !== null && $overrideTs < $prevTs) {
                 return [
                     ['error' => true, 'field' => $this->model->table],
-                    ['error' => 'error_deadline_override', 'field' => 'deadline_override', 'label' => 'Deadline masa tenggang HR tidak boleh mendahului deadline sebelumnya.'],
+                    ['error' => 'error_deadline_override', 'field' => 'deadline_override', 'label' => 'Tanggal Masa Intervensi tidak boleh mendahului tanggal sebelumnya.'],
                 ];
             }
+        }
+        if ($attStartTs != null  && $attEndTs != null && $attEndTs < $attStartTs){
+            return [
+                ['error' => true, 'field' => $this->model->table],
+                ['error' => 'error_attendance_end_date', 'field' => 'attendance_end_date', 'label' => 'Bulan Selesai Rekap Absen tidak boleh mendahului Bulan Mulai Rekap Absen'],
+            ];
         }
 
         return null;

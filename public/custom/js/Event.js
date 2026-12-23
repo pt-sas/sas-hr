@@ -714,7 +714,7 @@ $(document).ready(function () {
   });
 
   $(".multiple-select-levelling").select2({
-    placeholder: "Pilih opsi jabatan",
+    placeholder: "Pilih opsi level",
     width: "100%",
     theme: "bootstrap",
     multiple: true,

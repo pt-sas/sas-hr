@@ -23,47 +23,58 @@
 
     function updateRatingBadge(formEl, score, isOperator) {
         var badge = byId(formEl, 'badge_overall_rating');
-        if (!badge) return;
+        var scoreBox = byId(formEl, 'badge_total_overall_score');
+        if (!badge && !scoreBox) return;
 
-        if (score === null || score === undefined || isNaN(score)) {
-            badge.className = 'ap-rating r-muted';
-            badge.textContent = 'Belum Dinilai';
+        if (score === null || score === undefined || isNaN(score) || score <= 0) {
+            if (badge) {
+                badge.className = 'ap-rating score-pill--zero';
+                badge.textContent = 'Belum Dinilai';
+            }
+            if (scoreBox) {
+                scoreBox.className = 'ap-score-num score-pill--zero';
+            }
             return;
         }
 
         var label = 'Kurang';
-        var badgeCls = 'r-low';
+        var badgeCls = 'score-pill--low';
 
         if (isOperator) {
             var finalScoreInt = Math.round(score);
             if (finalScoreInt >= 13 && finalScoreInt <= 15) {
                 label = 'Sangat Baik';
-                badgeCls = 'r-great';
+                badgeCls = 'score-pill--high';
             } else if (finalScoreInt >= 8 && finalScoreInt <= 12) {
                 label = 'Baik';
-                badgeCls = 'r-good';
+                badgeCls = 'score-pill--med_high';
             } else if (finalScoreInt >= 5 && finalScoreInt <= 7) {
                 label = 'Kurang';
-                badgeCls = 'r-low';
+                badgeCls = 'score-pill--low';
             } else {
                 label = '-';
-                badgeCls = 'r-muted';
+                badgeCls = 'score-pill--zero';
             }
         } else {
             if (score >= 3.50) {
                 label = 'Sangat Baik';
-                badgeCls = 'r-great';
+                badgeCls = 'score-pill--high';
             } else if (score >= 2.75) {
                 label = 'Baik';
-                badgeCls = 'r-good';
+                badgeCls = 'score-pill--med_high';
             } else if (score >= 2.00) {
                 label = 'Cukup';
-                badgeCls = 'r-fair';
+                badgeCls = 'score-pill--med_low';
             }
         }
 
-        badge.className = 'ap-rating ' + badgeCls;
-        badge.textContent = label;
+        if (badge) {
+            badge.className = 'ap-rating ' + badgeCls;
+            badge.textContent = label;
+        }
+        if (scoreBox) {
+            scoreBox.className = 'ap-score-num ' + badgeCls;
+        }
     }
 
     function initOperatorForm(formEl) {
@@ -201,10 +212,23 @@
             }
         }
 
+        function getStaffScoreTier(val) {
+            if (val === null || val === undefined || isNaN(val) || val <= 0) return 'zero';
+            if (val >= 3.50) return 'high';
+            if (val >= 2.75) return 'med_high';
+            if (val >= 2.00) return 'med_low';
+            return 'low';
+        }
+
         function updateSliderVisual(slider, val) {
             if (!slider) return;
             var pct = Math.max(0, Math.min(100, (val / 4.0) * 100));
             slider.style.setProperty('--fill', pct.toFixed(1) + '%');
+
+            var wrap = slider.closest('.ap-slider-wrap, .ap-slider-container');
+            if (wrap) {
+                wrap.setAttribute('data-tier', getStaffScoreTier(val));
+            }
 
             var col = slider.closest('.ap-slider-col');
             if (col) {
@@ -296,6 +320,11 @@
                 var avgDisplay = byId(formEl, 'avg_display_' + itemId);
                 if (avgDisplay) {
                     avgDisplay.textContent = itemAvg.toFixed(2);
+                    var avgChip = avgDisplay.closest('.ap-avg-chip');
+                    if (avgChip) {
+                        avgChip.classList.remove('score-pill--zero', 'score-pill--low', 'score-pill--med_low', 'score-pill--med_high', 'score-pill--high');
+                        avgChip.classList.add('score-pill--' + getStaffScoreTier(itemAvg));
+                    }
                 }
                 var itemScoreInput = byId(formEl, 'item_score_' + itemId);
                 if (itemScoreInput) {

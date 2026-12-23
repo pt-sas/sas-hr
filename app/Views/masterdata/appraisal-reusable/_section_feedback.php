@@ -15,7 +15,7 @@
     <div class="ap-card-body<?= $displayMode !== 'edit' ? ' p-0' : '' ?>">
         <?php if ($isEditable): ?>
             <div class="form-group mb-3">
-                <label class="font-weight-bold" for="evaluator_comment">
+                <label for="evaluator_comment">
                     1. Apakah kompetensi yang paling menonjol dan sudah baik dari karyawan yang bersangkutan?
                 </label>
                 <textarea class="form-control ap-textarea"
@@ -26,7 +26,7 @@
             </div>
 
             <div class="form-group mb-0">
-                <label class="font-weight-bold" for="development_plan">
+                <label for="development_plan">
                     2. Apakah kompetensi yang masih perlu ditingkatkan dari karyawan yang bersangkutan?
                 </label>
                 <textarea class="form-control ap-textarea"

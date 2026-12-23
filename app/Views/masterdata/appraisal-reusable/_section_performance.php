@@ -36,7 +36,7 @@
             <span class="ap-category-badge">Skala 0.00 – 4.00</span>
         </div>
         <?php if ($displayMode === 'edit'): ?>
-            <span class="text-muted font-weight-bold" style="font-size: 13px;">*Geser slider atau sesuaikan nilai target</span>
+            <span class="text-danger font-weight-bold" style="font-size: 13px;">*Geser slider atau sesuaikan nilai target</span>
         <?php endif; ?>
     </div>
 
@@ -46,32 +46,22 @@
                 <span class="ap-score-label font-weight-bold">Skor Akhir:</span>
                 <div class="d-inline-flex align-items-center" style="gap: 8px;">
                     <span class="text-muted font-weight-bold">Penilai =</span>
-                    <span class="ap-score-num"><?= number_format((float) $eval_overall_score, 2) ?></span>
+                    <span class="ap-score-num <?= esc($eval_rating['class']) ?>"><?= number_format((float) $eval_overall_score, 2) ?></span>
                     <span class="ap-rating <?= esc($eval_rating['class']) ?>"><?= esc($eval_rating['label']) ?></span>
                 </div>
                 <span class="text-muted font-weight-bold">|</span>
                 <div class="d-inline-flex align-items-center" style="gap: 8px;">
                     <span class="text-muted font-weight-bold">Peninjau =</span>
                     <?php if (! empty($is_reviewer_reviewed) && $reviewer_overall_score !== null): ?>
-                        <?php
-                            $gmBarColor = '';
-                            if ($delta > 0) {
-                                $gmBarColor = 'color: #059669; border-color: #a7f3d0; background: #ecfdf5; font-weight: 700;';
-                            } elseif ($delta < 0) {
-                                $gmBarColor = 'color: #dc2626; border-color: #fecaca; background: #fef2f2; font-weight: 700;';
-                            }
-                        ?>
-                        <span class="ap-score-num" style="<?= $gmBarColor ?>">
+                        <span class="ap-score-num <?= esc($reviewer_rating['class']) ?>">
                             <?= number_format((float) $reviewer_overall_score, 2) ?>
                         </span>
                         <span class="ap-rating <?= esc($reviewer_rating['class']) ?>"><?= esc($reviewer_rating['label']) ?></span>
                         <?php if ($delta !== null && round($delta, 2) != 0.0): ?>
-                            <span class="font-weight-bold ml-1" style="color: <?= $delta > 0 ? '#059669' : '#dc2626' ?>; font-size: 13px;">
-                                (<?= ($delta > 0 ? '+' : '') . number_format($delta, 2) ?>)
-                            </span>
+                            <?= appraisal_render_delta((float) $reviewer_overall_score, (float) $eval_overall_score, 2, false) ?>
                         <?php endif; ?>
                     <?php else: ?>
-                        <span class="ap-score-num text-muted">-</span>
+                        <span class="ap-score-num score-pill--zero">-</span>
                         <span class="text-muted small">Menunggu Peninjau</span>
                     <?php endif; ?>
                 </div>
@@ -81,35 +71,27 @@
                             ? (float) $reviewer_overall_score
                             : (float) $eval_overall_score;
                         $hrDelta       = round((float) $hr_overall_score - $hrBaseOverall, 2);
-                        $hrBarColor    = '';
-                        if ($hrDelta > 0) {
-                            $hrBarColor = 'color: #059669; border-color: #a7f3d0; background: #ecfdf5; font-weight: 700;';
-                        } elseif ($hrDelta < 0) {
-                            $hrBarColor = 'color: #dc2626; border-color: #fecaca; background: #fef2f2; font-weight: 700;';
-                        }
                     ?>
                     <span class="text-muted font-weight-bold">|</span>
                     <div class="d-inline-flex align-items-center" style="gap: 8px;">
                         <span class="text-muted font-weight-bold">HR =</span>
-                        <span class="ap-score-num" style="<?= $hrBarColor ?>">
+                        <span class="ap-score-num <?= esc($hr_rating['class'] ?? 'score-pill--zero') ?>">
                             <?= number_format((float) $hr_overall_score, 2) ?>
                         </span>
-                        <span class="ap-rating <?= esc($hr_rating['class'] ?? '') ?>"><?= esc($hr_rating['label'] ?? '-') ?></span>
+                        <span class="ap-rating <?= esc($hr_rating['class'] ?? 'score-pill--zero') ?>"><?= esc($hr_rating['label'] ?? '-') ?></span>
                         <?php if ($hrDelta != 0.0): ?>
-                            <span class="font-weight-bold ml-1" style="color: <?= $hrDelta > 0 ? '#059669' : '#dc2626' ?>; font-size: 13px;">
-                                (<?= ($hrDelta > 0 ? '+' : '') . number_format($hrDelta, 2) ?>)
-                            </span>
+                            <?= appraisal_render_delta((float) $hr_overall_score, $hrBaseOverall, 2, false) ?>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
         </div>
-    <?php elseif ($displayMode === 'edit'): ?>
+    <?php elseif ($displayMode === 'edit' || $displayMode === 'readonly'): ?>
         <div class="ap-score-bar" role="status" aria-live="polite">
-            <span class="ap-score-label">Skor Akhir (Pratinjau)</span>
+            <span class="ap-score-label"><?= $displayMode === 'readonly' ? 'Skor Akhir' : 'Skor Akhir (Pratinjau)' ?></span>
             <span class="ap-score-group">
-                <span class="ap-score-num" id="badge_total_overall_score"><?= $initialOverallScore !== null ? number_format($initialOverallScore, 2) : '—' ?></span>
-                <span class="ap-rating <?= esc($initialRating['class']) ?>" id="badge_overall_rating"><?= esc($initialRating['label']) ?></span>
+                <span class="ap-score-num <?= esc($initialRating['class']) ?>"<?= $displayMode === 'edit' ? ' id="badge_total_overall_score"' : '' ?>><?= $initialOverallScore !== null ? number_format($initialOverallScore, 2) : '—' ?></span>
+                <span class="ap-rating <?= esc($initialRating['class']) ?>"<?= $displayMode === 'edit' ? ' id="badge_overall_rating"' : '' ?>><?= esc($initialRating['label']) ?></span>
             </span>
         </div>
     <?php endif; ?>
@@ -129,15 +111,18 @@
 
     <div class="table-responsive<?= $displayMode !== 'compare' ? ' ap-table-wrapper' : '' ?>">
         <?php if ($displayMode === 'compare'): ?>
-            <table class="ap-table mb-0">
+            <table class="ap-table ap-compare-table mb-0">
                 <thead>
                     <tr>
-                        <th style="width: 50px; text-align: center;">NO</th>
-                        <th style="width: 20%;">KOMPETENSI</th>
-                        <th style="width: 36%;">INDIKATOR PERILAKU</th>
-                        <th style="width: 13%; text-align: center;">SKOR PENILAI</th>
-                        <th style="width: 13%; text-align: center;">SKOR PENINJAU</th>
-                        <th style="width: 13%; text-align: center;">SKOR INTERVENSI HR</th>
+                        <th rowspan="2" style="width: 50px; text-align: center; vertical-align: middle;">No</th>
+                        <th rowspan="2" style="width: 19%; vertical-align: middle;">Kompetensi</th>
+                        <th rowspan="2" style="width: 33%; vertical-align: middle;">Indikator Perilaku</th>
+                        <th colspan="3" class="ap-compare-group-th">Penilaian</th>
+                    </tr>
+                    <tr>
+                        <th class="ap-compare-sub-th" style="width: 12%;">Skor Penilai</th>
+                        <th class="ap-compare-sub-th" style="width: 16%;">Skor Peninjau</th>
+                        <th class="ap-compare-sub-th" style="width: 16%;">Skor Intervensi HR</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -152,24 +137,18 @@
                                     $actionCount  = count($actions);
                                     $itemTitle    = esc($item['title'] ?? ('Kompetensi ' . $scoreItemNumber));
                                     $itemDef      = esc($item['definition'] ?? '-');
-                                    $evalSubtotal = $item['eval_avg'] ?? 0.00;
-                                    $gmSubtotal   = $item['reviewer_avg'] ?? null;
-                                    $hrSubtotal   = $item['hr_avg'] ?? null;
+                                    $evalSubtotal = (float) ($item['eval_avg'] ?? 0.00);
+                                    $gmSubtotal   = isset($item['reviewer_avg']) && $item['reviewer_avg'] !== null ? (float) $item['reviewer_avg'] : null;
+                                    $hrSubtotal   = isset($item['hr_avg']) && $item['hr_avg'] !== null ? (float) $item['hr_avg'] : null;
                                     $totalRowSpan = $hasActions ? $actionCount : 1;
                                 ?>
                                 <?php if ($hasActions): ?>
                                     <?php foreach ($actions as $aIdx => $act): ?>
                                         <?php
-                                            $gmScore   = $act['reviewer_score'];
-                                            $evalScore = $act['eval_score'];
-                                            $gmStyle   = 'color: #334155; font-weight: 700;';
-                                            if ($gmScore !== null) {
-                                                if (round($gmScore, 2) > round($evalScore, 2)) {
-                                                    $gmStyle = 'color: #059669; font-weight: 800; background: #ecfdf5; padding: 2px 8px; border-radius: 4px;';
-                                                } elseif (round($gmScore, 2) < round($evalScore, 2)) {
-                                                    $gmStyle = 'color: #dc2626; font-weight: 800; background: #fef2f2; padding: 2px 8px; border-radius: 4px;';
-                                                }
-                                            }
+                                            $evalScore = (float) ($act['eval_score'] ?? 0.00);
+                                            $gmScore   = isset($act['reviewer_score']) && $act['reviewer_score'] !== null ? (float) $act['reviewer_score'] : null;
+                                            $hrScore   = isset($act['hr_score']) && $act['hr_score'] !== null ? (float) $act['hr_score'] : null;
+                                            $hrBase    = $gmScore !== null ? $gmScore : $evalScore;
                                         ?>
                                         <tr>
                                             <?php if ($aIdx === 0): ?>
@@ -192,38 +171,19 @@
                                                     <?= esc($act['text']) ?>
                                                 </div>
                                             </td>
-                                            <td class="text-center align-middle font-weight-bold">
-                                                <?= number_format((float) $evalScore, 2) ?>
+                                            <td class="text-center align-middle">
+                                                <span class="ap-compare-val"><?= number_format($evalScore, 2) ?></span>
                                             </td>
-                                            <td class="text-center align-middle font-weight-bold">
-                                                <?php if ($gmScore !== null): ?>
-                                                    <span style="<?= $gmStyle ?>"><?= number_format((float) $gmScore, 2) ?></span>
-                                                <?php else: ?>
-                                                    <span class="text-muted font-weight-normal">-</span>
-                                                <?php endif; ?>
+                                            <td class="text-center align-middle">
+                                                <?= appraisal_render_compare_score($gmScore, $evalScore, 2) ?>
                                             </td>
-                                            <td class="text-center align-middle font-weight-bold">
-                                                <?php
-                                                    $hrScore = $act['hr_score'] ?? null;
-                                                    $hrBase  = $gmScore !== null ? $gmScore : $evalScore;
-                                                    $hrStyle = 'color: #334155; font-weight: 700;';
-                                                    if ($hrScore !== null) {
-                                                        if (round($hrScore, 2) > round($hrBase, 2)) {
-                                                            $hrStyle = 'color: #059669; font-weight: 800; background: #ecfdf5; padding: 2px 8px; border-radius: 4px;';
-                                                        } elseif (round($hrScore, 2) < round($hrBase, 2)) {
-                                                            $hrStyle = 'color: #dc2626; font-weight: 800; background: #fef2f2; padding: 2px 8px; border-radius: 4px;';
-                                                        }
-                                                    }
-                                                ?>
-                                                <?php if ($hrScore !== null): ?>
-                                                    <span style="<?= $hrStyle ?>"><?= number_format((float) $hrScore, 2) ?></span>
-                                                <?php else: ?>
-                                                    <span class="text-muted font-weight-normal">-</span>
-                                                <?php endif; ?>
+                                            <td class="text-center align-middle">
+                                                <?= appraisal_render_compare_score($hrScore, $hrBase, 2) ?>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php else: ?>
+                                    <?php $hrBaseSub = $gmSubtotal !== null ? $gmSubtotal : $evalSubtotal; ?>
                                     <tr>
                                         <td class="text-center font-weight-bold align-top ap-comp-cell" style="width: 50px;"><?= $scoreItemNumber ?>.</td>
                                         <td class="ap-comp-cell">
@@ -233,37 +193,14 @@
                                             <?php endif; ?>
                                         </td>
                                         <td><div class="ap-action-text text-muted font-italic">Indikator umum</div></td>
-                                        <td class="text-center align-middle font-weight-bold"><?= number_format((float) $evalSubtotal, 2) ?></td>
-                                        <td class="text-center align-middle font-weight-bold">
-                                            <?php if ($gmSubtotal !== null): ?>
-                                                <?php
-                                                    $singleColor = '';
-                                                    if (round($gmSubtotal, 2) > round($evalSubtotal, 2)) {
-                                                        $singleColor = 'color: #059669; font-weight: 800; background: #ecfdf5; padding: 2px 8px; border-radius: 4px;';
-                                                    } elseif (round($gmSubtotal, 2) < round($evalSubtotal, 2)) {
-                                                        $singleColor = 'color: #dc2626; font-weight: 800; background: #fef2f2; padding: 2px 8px; border-radius: 4px;';
-                                                    }
-                                                ?>
-                                                <span style="<?= $singleColor ?>"><?= number_format((float) $gmSubtotal, 2) ?></span>
-                                            <?php else: ?>
-                                                <span class="text-muted font-weight-normal">-</span>
-                                            <?php endif; ?>
+                                        <td class="text-center align-middle">
+                                            <span class="ap-compare-val"><?= number_format($evalSubtotal, 2) ?></span>
                                         </td>
-                                        <td class="text-center align-middle font-weight-bold">
-                                            <?php if ($hrSubtotal !== null): ?>
-                                                <?php
-                                                    $hrBaseSub   = $gmSubtotal !== null ? $gmSubtotal : $evalSubtotal;
-                                                    $hrSingleClr = '';
-                                                    if (round($hrSubtotal, 2) > round($hrBaseSub, 2)) {
-                                                        $hrSingleClr = 'color: #059669; font-weight: 800; background: #ecfdf5; padding: 2px 8px; border-radius: 4px;';
-                                                    } elseif (round($hrSubtotal, 2) < round($hrBaseSub, 2)) {
-                                                        $hrSingleClr = 'color: #dc2626; font-weight: 800; background: #fef2f2; padding: 2px 8px; border-radius: 4px;';
-                                                    }
-                                                ?>
-                                                <span style="<?= $hrSingleClr ?>"><?= number_format((float) $hrSubtotal, 2) ?></span>
-                                            <?php else: ?>
-                                                <span class="text-muted font-weight-normal">-</span>
-                                            <?php endif; ?>
+                                        <td class="text-center align-middle">
+                                            <?= appraisal_render_compare_score($gmSubtotal, $evalSubtotal, 2) ?>
+                                        </td>
+                                        <td class="text-center align-middle">
+                                            <?= appraisal_render_compare_score($hrSubtotal, $hrBaseSub, 2) ?>
                                         </td>
                                     </tr>
                                 <?php endif; ?>
@@ -271,47 +208,35 @@
                                 <tr class="ap-subtotal">
                                     <td colspan="3" class="ap-subtotal-label font-weight-bold text-dark">Rata-rata <?= $itemTitle ?></td>
                                     <td class="text-center">
-                                        <span class="ap-avg-chip font-weight-bold"><?= number_format((float) $evalSubtotal, 2) ?></span>
+                                        <span class="ap-avg-chip font-weight-bold <?= esc(appraisal_rating_meta($evalSubtotal, false)['class']) ?>"><?= number_format($evalSubtotal, 2) ?></span>
                                     </td>
                                     <td class="text-center">
                                         <?php if ($gmSubtotal !== null): ?>
-                                            <?php
-                                                $chipStyle = '';
-                                                $numStyle  = 'color: var(--ap-ink); font-weight: 800;';
-                                                if (round($gmSubtotal, 2) > round($evalSubtotal, 2)) {
-                                                    $chipStyle = 'background: #ecfdf5; border-color: #a7f3d0;';
-                                                    $numStyle  = 'color: #059669; font-weight: 800;';
-                                                } elseif (round($gmSubtotal, 2) < round($evalSubtotal, 2)) {
-                                                    $chipStyle = 'background: #fef2f2; border-color: #fecaca;';
-                                                    $numStyle  = 'color: #dc2626; font-weight: 800;';
-                                                }
-                                            ?>
-                                            <span class="ap-avg-chip" style="<?= $chipStyle ?>">
-                                                <span class="ap-avg-num" style="<?= $numStyle ?>"><?= number_format((float) $gmSubtotal, 2) ?></span>
+                                            <?php $gmChipCls = appraisal_rating_meta($gmSubtotal, false)['class']; ?>
+                                            <span class="ap-compare-cell">
+                                                <span class="ap-avg-chip <?= esc($gmChipCls) ?>">
+                                                    <span class="ap-avg-num"><?= number_format($gmSubtotal, 2) ?></span>
+                                                </span>
+                                                <?= appraisal_render_delta($gmSubtotal, $evalSubtotal, 2, true) ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="text-muted font-weight-normal">-</span>
+                                            <span class="ap-compare-empty">-</span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center">
                                         <?php if ($hrSubtotal !== null): ?>
                                             <?php
-                                                $hrBaseChip  = $gmSubtotal !== null ? $gmSubtotal : $evalSubtotal;
-                                                $hrChipStyle = '';
-                                                $hrNumStyle  = 'color: var(--ap-ink); font-weight: 800;';
-                                                if (round($hrSubtotal, 2) > round($hrBaseChip, 2)) {
-                                                    $hrChipStyle = 'background: #ecfdf5; border-color: #a7f3d0;';
-                                                    $hrNumStyle  = 'color: #059669; font-weight: 800;';
-                                                } elseif (round($hrSubtotal, 2) < round($hrBaseChip, 2)) {
-                                                    $hrChipStyle = 'background: #fef2f2; border-color: #fecaca;';
-                                                    $hrNumStyle  = 'color: #dc2626; font-weight: 800;';
-                                                }
+                                                $hrBaseChip = $gmSubtotal !== null ? $gmSubtotal : $evalSubtotal;
+                                                $hrChipCls  = appraisal_rating_meta($hrSubtotal, false)['class'];
                                             ?>
-                                            <span class="ap-avg-chip" style="<?= $hrChipStyle ?>">
-                                                <span class="ap-avg-num" style="<?= $hrNumStyle ?>"><?= number_format((float) $hrSubtotal, 2) ?></span>
+                                            <span class="ap-compare-cell">
+                                                <span class="ap-avg-chip <?= esc($hrChipCls) ?>">
+                                                    <span class="ap-avg-num"><?= number_format($hrSubtotal, 2) ?></span>
+                                                </span>
+                                                <?= appraisal_render_delta($hrSubtotal, $hrBaseChip, 2, true) ?>
                                             </span>
                                         <?php else: ?>
-                                            <span class="text-muted font-weight-normal">-</span>
+                                            <span class="ap-compare-empty">-</span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
@@ -326,6 +251,9 @@
                     <?php endif; ?>
                 </tbody>
             </table>
+            <div class="ap-compare-note">
+                Panah membandingkan skor peninjau dengan skor penilai (serta skor intervensi HR dengan skor sebelumnya). Angka selisih di sebelahnya membantu membaca besarnya perubahan tanpa menghitung.
+            </div>
         <?php else: ?>
             <table class="ap-table">
                 <thead>
@@ -413,16 +341,17 @@
 
                                         <?php if ($displayMode === 'readonly'): ?>
                                             <td class="text-center align-middle">
-                                                <span class="ap-avg-chip font-weight-bold"><?= number_format($actionScore, 2) ?></span>
+                                                <span class="ap-row-score"><?= number_format($actionScore, 2) ?></span>
                                             </td>
                                         <?php else: ?>
+                                            <?php
+                                                $pct          = round(($actionScore / 4.0) * 100, 1);
+                                                $roundedScore = round($actionScore);
+                                                $sliderTier   = appraisal_rating_meta($actionScore, false)['tier'];
+                                            ?>
                                             <td>
-                                                <div class="ap-slider-wrap">
+                                                <div class="ap-slider-wrap" data-tier="<?= esc($sliderTier) ?>">
                                                     <div class="ap-slider-col">
-                                                        <?php
-                                                            $pct          = round(($actionScore / 4.0) * 100, 1);
-                                                            $roundedScore = round($actionScore);
-                                                        ?>
                                                         <input type="range"
                                                             class="ap-range action-slider"
                                                             min="0" max="4" step="1"
@@ -488,16 +417,17 @@
                                     </td>
                                     <?php if ($displayMode === 'readonly'): ?>
                                         <td class="text-center align-middle">
-                                            <span class="ap-avg-chip font-weight-bold"><?= number_format($actionScore, 2) ?></span>
+                                            <span class="ap-row-score"><?= number_format($actionScore, 2) ?></span>
                                         </td>
                                     <?php else: ?>
+                                        <?php
+                                            $pct0          = round(($actionScore / 4.0) * 100, 1);
+                                            $roundedScore0 = round($actionScore);
+                                            $sliderTier0   = appraisal_rating_meta($actionScore, false)['tier'];
+                                        ?>
                                         <td>
-                                            <div class="ap-slider-wrap">
+                                            <div class="ap-slider-wrap" data-tier="<?= esc($sliderTier0) ?>">
                                                 <div class="ap-slider-col">
-                                                    <?php
-                                                        $pct0          = round(($actionScore / 4.0) * 100, 1);
-                                                        $roundedScore0 = round($actionScore);
-                                                    ?>
                                                     <input type="range"
                                                         class="ap-range action-slider"
                                                         min="0" max="4" step="1"
@@ -539,11 +469,12 @@
                                 if ($savedItemScore !== null && ! $hasKeyActions) {
                                     $compAvg = $savedItemScore;
                                 }
+                                $compAvgClass = appraisal_rating_meta($compAvg, false)['class'];
                             ?>
                             <tr class="ap-subtotal">
                                 <td colspan="3" class="ap-subtotal-label">Rata-rata <?= esc($compTitle) ?></td>
                                 <td class="<?= $displayMode === 'readonly' ? 'text-center' : '' ?>">
-                                    <span class="ap-avg-chip">
+                                    <span class="ap-avg-chip <?= esc($compAvgClass) ?>">
                                         <span class="ap-avg-num" id="avg_display_<?= $itemId ?>"><?= number_format($compAvg, 2) ?></span>
                                     </span>
                                     <?php if ($displayMode === 'edit'): ?>

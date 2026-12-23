@@ -137,6 +137,24 @@ class AppraisalCycle extends Entity
         return ($this->attributes['status'] ?? null) === M_AppraisalCycle::STATUS_DRAFT;
     }
 
+    public function getAttendanceStartDate(){
+        return ($this->attributes['attendance_start_date'] ?? null);
+    }
+    
+    public function setAttendanceStartDate($date){
+        $this->attributes['attendance_start_date'] = $date;
+        return $this;
+    }
+
+    public function getAttendanceEndDate(){
+        return ($this->attributes['attendance_end_date'] ?? null);
+    }
+
+    public function setAttendanceEndDate($date){
+        $this->attributes['attendance_end_date'] = $date;
+        return $this;
+    }
+
     /**
      * Retrieve date limits for the 5 appraisal workflow stages.
      * Excludes state flags and legacy due_date columns.
