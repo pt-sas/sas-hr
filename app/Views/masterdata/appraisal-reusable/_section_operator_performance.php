@@ -147,6 +147,11 @@
         </div>
     <?php endif; ?>
 
+    <?= view('Views/masterdata/appraisal-reusable/_score_tier_legend', [
+        'legend_is_operator' => true,
+        'legend_show_zero'   => true,
+    ]) ?>
+
     <div class="table-responsive<?= $displayMode !== 'compare' ? ' ap-table-wrapper' : '' ?>">
         <?php if ($displayMode === 'compare'): ?>
             <table class="ap-table mb-0">
@@ -185,19 +190,23 @@
                                 <td class="align-middle font-weight-600 text-dark"><?= esc($row['title'] ?? ('Aspek ' . ($idx + 1))) ?></td>
                                 <td class="text-center align-middle font-weight-bold text-dark"><?= round($b) == $b ? (int) $b : number_format($b, 1) ?></td>
                                 <td class="text-center align-middle font-weight-bold" style="background: #f8fafc; border-left: 1px solid var(--ap-line-soft);">
-                                    <?= $es !== null ? (round($es) == $es ? (int) $es : number_format($es, 1)) : '-' ?>
-                                </td>
-                                <td class="text-center align-middle font-weight-bold text-primary" style="background: #f8fafc;">
-                                    <?= $en !== null ? (round($en) == $en ? (int) $en : number_format($en, 1)) : '-' ?>
-                                </td>
-                                <td class="text-center align-middle font-weight-bold" style="background: #fdfefe; border-left: 1px solid var(--ap-line-soft);">
-                                    <?php if ($isReviewed && $gs !== null): ?>
-                                        <?= round($gs) == $gs ? (int) $gs : number_format($gs, 1) ?>
+                                    <?php if ($es !== null): ?>
+                                        <span class="score-dot score-solid--<?= esc(appraisal_operator_item_tier($es)) ?>" aria-hidden="true"></span><?= round($es) == $es ? (int) $es : number_format($es, 1) ?>
                                     <?php else: ?>
                                         <span class="text-muted">-</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-center align-middle font-weight-bold text-success" style="background: #fdfefe;">
+                                <td class="text-center align-middle font-weight-bold" style="background: #f8fafc;">
+                                    <?= $en !== null ? (round($en) == $en ? (int) $en : number_format($en, 1)) : '-' ?>
+                                </td>
+                                <td class="text-center align-middle font-weight-bold" style="background: #fdfefe; border-left: 1px solid var(--ap-line-soft);">
+                                    <?php if ($isReviewed && $gs !== null): ?>
+                                        <span class="score-dot score-solid--<?= esc(appraisal_operator_item_tier($gs)) ?>" aria-hidden="true"></span><?= round($gs) == $gs ? (int) $gs : number_format($gs, 1) ?>
+                                    <?php else: ?>
+                                        <span class="text-muted">-</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-center align-middle font-weight-bold" style="background: #fdfefe;">
                                     <?php if ($isReviewed && $gn !== null): ?>
                                         <?= round($gn) == $gn ? (int) $gn : number_format($gn, 1) ?>
                                     <?php else: ?>
@@ -206,12 +215,12 @@
                                 </td>
                                 <td class="text-center align-middle font-weight-bold" style="background: #fffdf5; border-left: 1px solid var(--ap-line-soft);">
                                     <?php if ($isHr && $hs !== null): ?>
-                                        <?= round($hs) == $hs ? (int) $hs : number_format($hs, 1) ?>
+                                        <span class="score-dot score-solid--<?= esc(appraisal_operator_item_tier($hs)) ?>" aria-hidden="true"></span><?= round($hs) == $hs ? (int) $hs : number_format($hs, 1) ?>
                                     <?php else: ?>
                                         <span class="text-muted">-</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-center align-middle font-weight-bold text-warning" style="background: #fffdf5;">
+                                <td class="text-center align-middle font-weight-bold" style="background: #fffdf5;">
                                     <?php if ($isHr && $hn !== null): ?>
                                         <?= round($hn) == $hn ? (int) $hn : number_format($hn, 1) ?>
                                     <?php else: ?>
@@ -274,16 +283,10 @@
                                         <small class="text-muted d-block"><?= esc($item['desc']) ?></small>
                                     <?php endif; ?>
                                 </td>
-                                <?php
-                                    $opRowMod = '';
-                                    if ($score !== null) {
-                                        $sInt = (int) round($score);
-                                        $opRowMod = $sInt >= 3 ? ' is-high' : ($sInt <= 1 ? ' is-low' : '');
-                                    }
-                                ?>
+                                <?php $opRowTier = appraisal_operator_item_tier($score); ?>
                                 <td class="text-center align-middle font-weight-bold"><?= round($bobot) == $bobot ? (int) $bobot : number_format($bobot, 1) ?></td>
-                                <td class="text-center align-middle"><span class="ap-row-score<?= $opRowMod ?>"><?= $score !== null ? (round($score) == $score ? (int) $score : number_format($score, 1)) : '-' ?></span></td>
-                                <td class="text-center align-middle"><span class="ap-row-score<?= $opRowMod ?>"><?= $score !== null ? (round($nilai) == $nilai ? (int) $nilai : number_format($nilai, 1)) : '-' ?></span></td>
+                                <td class="text-center align-middle"><span class="ap-row-score"><?php if ($score !== null): ?><span class="score-dot score-solid--<?= esc($opRowTier) ?>" aria-hidden="true"></span><?= round($score) == $score ? (int) $score : number_format($score, 1) ?><?php else: ?>-<?php endif; ?></span></td>
+                                <td class="text-center align-middle"><span class="ap-row-score"><?= $score !== null ? (round($nilai) == $nilai ? (int) $nilai : number_format($nilai, 1)) : '-' ?></span></td>
                             </tr>
                         <?php endforeach; ?>
                         <?php $totOpClass = appraisal_rating_meta($totNilai > 0 ? $totNilai : null, true)['class']; ?>
@@ -308,9 +311,9 @@
                     <tr>
                         <th style="width: 50px; text-align: center;">No</th>
                         <th style="width: 50%;">Aspek Penilaian</th>
-                        <th style="width: 15%; text-align: center;" class="ap-op-col-great">Sangat Baik</th>
-                        <th style="width: 15%; text-align: center;" class="ap-op-col-good">Baik</th>
-                        <th style="width: 15%; text-align: center;" class="ap-op-col-low">Kurang</th>
+                        <th style="width: 15%; text-align: center;">Sangat Baik</th>
+                        <th style="width: 15%; text-align: center;">Baik</th>
+                        <th style="width: 15%; text-align: center;">Kurang</th>
                     </tr>
                 </thead>
                 <tbody>

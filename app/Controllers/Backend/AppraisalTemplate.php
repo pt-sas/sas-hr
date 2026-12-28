@@ -760,6 +760,8 @@ class AppraisalTemplate extends BaseController
                     'final_score'       => $isOperatorPreview ? 10.00 : 3.00,
                     'status'            => 'PREVIEW',
                     'evaluator_comment' => '',
+                    'development_plan'  => '',
+                    'pass_to'           => '',
                     'reviewer_comment'  => '',
                 ],
                 'employee'             => [

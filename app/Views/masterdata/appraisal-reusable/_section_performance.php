@@ -109,6 +109,12 @@
         </div>
     <?php endif; ?>
 
+    <?= view('Views/masterdata/appraisal-reusable/_score_tier_legend', [
+        'legend_is_operator'  => false,
+        'legend_show_zero'    => true,
+        'legend_rating_scale' => $template_snapshot['rating_scale'] ?? null,
+    ]) ?>
+
     <div class="table-responsive<?= $displayMode !== 'compare' ? ' ap-table-wrapper' : '' ?>">
         <?php if ($displayMode === 'compare'): ?>
             <table class="ap-table ap-compare-table mb-0">
@@ -172,7 +178,7 @@
                                                 </div>
                                             </td>
                                             <td class="text-center align-middle">
-                                                <span class="ap-compare-val"><?= number_format($evalScore, 2) ?></span>
+                                                <span class="ap-compare-val"><span class="score-dot score-solid--<?= esc(appraisal_rating_meta($evalScore, false)['tier']) ?>" aria-hidden="true"></span><?= number_format($evalScore, 2) ?></span>
                                             </td>
                                             <td class="text-center align-middle">
                                                 <?= appraisal_render_compare_score($gmScore, $evalScore, 2) ?>
@@ -194,7 +200,7 @@
                                         </td>
                                         <td><div class="ap-action-text text-muted font-italic">Indikator umum</div></td>
                                         <td class="text-center align-middle">
-                                            <span class="ap-compare-val"><?= number_format($evalSubtotal, 2) ?></span>
+                                            <span class="ap-compare-val"><span class="score-dot score-solid--<?= esc(appraisal_rating_meta($evalSubtotal, false)['tier']) ?>" aria-hidden="true"></span><?= number_format($evalSubtotal, 2) ?></span>
                                         </td>
                                         <td class="text-center align-middle">
                                             <?= appraisal_render_compare_score($gmSubtotal, $evalSubtotal, 2) ?>
@@ -341,7 +347,7 @@
 
                                         <?php if ($displayMode === 'readonly'): ?>
                                             <td class="text-center align-middle">
-                                                <span class="ap-row-score"><?= number_format($actionScore, 2) ?></span>
+                                                <span class="ap-row-score"><span class="score-dot score-solid--<?= esc(appraisal_rating_meta($actionScore, false)['tier']) ?>" aria-hidden="true"></span><?= number_format($actionScore, 2) ?></span>
                                             </td>
                                         <?php else: ?>
                                             <?php
@@ -417,7 +423,7 @@
                                     </td>
                                     <?php if ($displayMode === 'readonly'): ?>
                                         <td class="text-center align-middle">
-                                            <span class="ap-row-score"><?= number_format($actionScore, 2) ?></span>
+                                            <span class="ap-row-score"><span class="score-dot score-solid--<?= esc(appraisal_rating_meta($actionScore, false)['tier']) ?>" aria-hidden="true"></span><?= number_format($actionScore, 2) ?></span>
                                         </td>
                                     <?php else: ?>
                                         <?php

@@ -932,6 +932,9 @@ $routes->group('sas', ['filter' => 'auth'], function ($routes) {
     $routes->post('penilaian/acknowledgeEmployee/(:num)', 'Backend\AppraisalWorkflow::acknowledgeEmployee/$1');
     $routes->match(['get', 'post'], 'penilaian/auditLogs/(:num)', 'Backend\AppraisalWorkflow::auditLogs/$1');
     $routes->get('penilaian/attendanceSummary/(:num)', 'Backend\AppraisalEvaluation::attendanceSummary/$1');
+
+    // PA ATTACHMENT
+    $routes->get('penilaian/attachments/(:num)', 'Backend\AppraisalAttachment::list/$1');
 });
 
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], function ($routes) {

@@ -560,11 +560,6 @@ tr:has(input[type="radio"]:checked) .font-weight-600 {
     letter-spacing: 0.05em;
 }
 
-/* Operator rating column header subtle top rule */
-.ap-table thead th.ap-op-col-great { border-top: 2px solid #22c55e; }
-.ap-table thead th.ap-op-col-good  { border-top: 2px solid #3b82f6; }
-.ap-table thead th.ap-op-col-low   { border-top: 2px solid #ef4444; }
-
 /* Subtotal row */
 .ap-subtotal td {
     background: #f1f5f9;

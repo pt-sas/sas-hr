@@ -407,6 +407,15 @@ $officialRating   = appraisal_rating_meta($scoredBobot > 0 ? (float) $totNilai :
                 </table>
             </td>
         </tr>
+        <tr nobr="true">
+            <td style="line-height: 1.5;">
+                <table width="100%" cellpadding="1" cellspacing="0" border="0">
+                    <tr>
+                        <td width="3%" style="vertical-align: top;"><b>3.</b></td><td width="97%" style="vertical-align: top;"><b>Catatan untuk Diteruskan</b><br><span style="color: #334155;"><?= !empty($appraisal->pass_to) ? nl2br(esc(trim($appraisal->pass_to))) : '<span style="color: #94a3b8; font-style: italic;">Tidak ada catatan khusus</span>' ?></span></td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
         <?php if (!empty($appraisal->employee_comment)): ?>
         <tr nobr="true">
             <td style="line-height: 1.5;">

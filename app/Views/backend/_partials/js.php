@@ -33,6 +33,8 @@
 <script src="<?= base_url('atlantis-pro/js/plugin/bootstrap-datepicker/js/bootstrap-datepicker.min.js') ?>"></script>
 <!-- Summernote -->
 <script src="<?= base_url('atlantis-pro/js/plugin/summernote/summernote-bs4.min.js') ?>"></script>
+<!-- Dropzone -->
+<script src="<?= base_url('atlantis-pro/js/plugin/dropzone/dropzone.min.js') ?>"></script>
 <!-- Select2 -->
 <script src="<?= base_url('atlantis-pro/js/plugin/select2/select2.full.min.js') ?>"></script>
 <!-- Sweet Alert -->

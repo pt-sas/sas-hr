@@ -427,8 +427,40 @@ if (! function_exists('appraisal_render_compare_score')) {
         }
 
         $val   = number_format($score, $decimals);
+        $tier  = appraisal_rating_meta($score, false)['tier'];
         $delta = appraisal_render_delta($score, $baseScore, $decimals, true);
+        $dot   = '<span class="score-dot score-solid--' . esc($tier) . '" aria-hidden="true"></span>';
 
-        return '<span class="ap-compare-cell"><span class="ap-compare-val">' . $val . '</span>' . $delta . '</span>';
+        return '<span class="ap-compare-cell"><span class="ap-compare-val">' . $dot . $val . '</span>' . $delta . '</span>';
+    }
+}
+
+if (! function_exists('appraisal_operator_item_tier')) {
+    /**
+     * Resolve tier key for an individual Operator aspect score (1=Kurang, 2=Baik, 3=Sangat Baik).
+     */
+    function appraisal_operator_item_tier(?float $score): string
+    {
+        if ($score === null || $score <= 0) {
+            return 'zero';
+        }
+        $sInt = (int) round($score);
+        if ($sInt >= 3) {
+            return 'high';
+        }
+        if ($sInt >= 2) {
+            return 'med_high';
+        }
+        return 'low';
+    }
+}
+
+if (! function_exists('appraisal_operator_item_tier_class')) {
+    /**
+     * Resolve score-pill--* class for an individual Operator aspect score.
+     */
+    function appraisal_operator_item_tier_class(?float $score): string
+    {
+        return 'score-pill--' . appraisal_operator_item_tier($score);
     }
 }

@@ -31,6 +31,7 @@ class AppraisalWorkflowServices extends BaseServices
      * @param int $actorId
      * @param string|null $evaluatorComment
      * @param string|null $developmentPlan
+     * @param string|null $passTo
      * @return Appraisal
      * @throws Exception
      */
@@ -38,7 +39,8 @@ class AppraisalWorkflowServices extends BaseServices
         int $appraisalId,
         int $actorId,
         ?string $evaluatorComment = null,
-        ?string $developmentPlan = null
+        ?string $developmentPlan = null,
+        ?string $passTo = null
     ): Appraisal {
         $appraisal = $this->getAppraisalOrFail($appraisalId);
 
@@ -66,6 +68,9 @@ class AppraisalWorkflowServices extends BaseServices
             }
             if ($developmentPlan !== null) {
                 $appraisal->development_plan = $developmentPlan;
+            }
+            if ($passTo !== null) {
+                $appraisal->pass_to = $passTo;
             }
 
             $appraisal->status                 = $nextStatus;

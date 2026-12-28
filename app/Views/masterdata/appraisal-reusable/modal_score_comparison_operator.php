@@ -114,6 +114,11 @@
                 </div>
             </div>
 
+            <?= view('Views/masterdata/appraisal-reusable/_score_tier_legend', [
+                'legend_is_operator' => true,
+                'legend_show_zero'   => true,
+            ]) ?>
+
             <div class="table-responsive">
                 <table class="ap-table mb-0">
                     <thead>
@@ -155,7 +160,11 @@
 
                                     <!-- PENILAI -->
                                     <td class="text-center align-middle font-weight-bold" style="background: #f8fafc; border-left: 1px solid var(--ap-line-soft);">
-                                        <?= $es !== null ? (round($es) == $es ? (int)$es : number_format($es, 1)) : '-' ?>
+                                        <?php if ($es !== null): ?>
+                                            <span class="score-dot score-solid--<?= esc(appraisal_operator_item_tier($es)) ?>" aria-hidden="true"></span><?= round($es) == $es ? (int)$es : number_format($es, 1) ?>
+                                        <?php else: ?>
+                                            <span class="text-muted">-</span>
+                                        <?php endif; ?>
                                     </td>
                                     <td class="text-center align-middle font-weight-bold" style="background: #f8fafc;">
                                         <?= $en !== null ? (round($en) == $en ? (int)$en : number_format($en, 1)) : '-' ?>
@@ -164,7 +173,7 @@
                                     <!-- REVIEWER -->
                                     <td class="text-center align-middle font-weight-bold" style="background: #fdfefe; border-left: 1px solid var(--ap-line-soft);">
                                         <?php if ($isReviewed && $gs !== null): ?>
-                                            <?= round($gs) == $gs ? (int)$gs : number_format($gs, 1) ?>
+                                            <span class="score-dot score-solid--<?= esc(appraisal_operator_item_tier($gs)) ?>" aria-hidden="true"></span><?= round($gs) == $gs ? (int)$gs : number_format($gs, 1) ?>
                                         <?php else: ?>
                                             <span class="text-muted">-</span>
                                         <?php endif; ?>
@@ -318,6 +327,13 @@
                                 2. Apakah kompetensi yang masih perlu ditingkatkan dari karyawan yang bersangkutan?
                             </div>
                             <div class="ap-feedback-block"><?= !empty($development_plan) ? esc(trim($development_plan)) : '<span class="text-muted font-italic">(Tidak ada catatan)</span>' ?></div>
+                        </div>
+
+                        <div class="ap-feedback-item">
+                            <div class="ap-feedback-q">
+                                3. Catatan untuk Diteruskan
+                            </div>
+                            <div class="ap-feedback-block"><?= !empty($pass_to) ? esc(trim($pass_to)) : '<span class="text-muted font-italic">(Tidak ada catatan)</span>' ?></div>
                         </div>
                     </div>
 

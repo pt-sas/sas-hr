@@ -359,7 +359,7 @@ class AppraisalEvaluation extends BaseController
 
                 $table   = $this->model->table;
                 $builder = $this->db->table($table)
-                    ->select($this->model->getSelect() . ", t.target_group as template_target_group, {$table}.evaluator_comment, {$table}.development_plan, {$table}.reviewer_comment, {$table}.evaluator_submitted_at, {$table}.reviewer_reviewed_at, eval.nik as evaluator_nik, rev.nik as reviewer_nik");
+                    ->select($this->model->getSelect() . ", t.target_group as template_target_group, {$table}.evaluator_comment, {$table}.development_plan, {$table}.pass_to, {$table}.reviewer_comment, {$table}.evaluator_submitted_at, {$table}.reviewer_reviewed_at, eval.nik as evaluator_nik, rev.nik as reviewer_nik");
                 foreach ($this->model->getJoin() as $join) {
                     $builder->join($join['tableJoin'], $join['columnJoin'], $join['typeJoin']);
                 }
@@ -539,6 +539,7 @@ class AppraisalEvaluation extends BaseController
                             if (! empty($respMap[$aid]['eval'])
                                 || trim((string) ($item['evaluator_comment'] ?? '')) !== ''
                                 || trim((string) ($item['development_plan'] ?? '')) !== ''
+                                || trim((string) ($item['pass_to'] ?? '')) !== ''
                             ) {
                                 $draftIds[$aid] = true;
                             }
@@ -1233,6 +1234,7 @@ class AppraisalEvaluation extends BaseController
                 'is_hr_intervened'     => $isHrIntervened,
                 'evaluator_comment'    => $appraisal->evaluator_comment ?? '',
                 'development_plan'     => $appraisal->development_plan ?? '',
+                'pass_to'              => $appraisal->pass_to ?? '',
                 'reviewer_comment'     => $appraisal->reviewer_comment ?? '',
             ];
 
@@ -1565,6 +1567,7 @@ class AppraisalEvaluation extends BaseController
             'has_override'           => $hasOverride,
             'evaluator_comment'      => $appraisal->evaluator_comment ?? '',
             'development_plan'       => $appraisal->development_plan ?? '',
+            'pass_to'                => $appraisal->pass_to ?? '',
             'reviewer_comment'       => $appraisal->reviewer_comment ?? '',
         ];
 
@@ -1917,9 +1920,11 @@ class AppraisalEvaluation extends BaseController
             if ($userMode === 'EVALUATOR') {
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
                 $developmentPlan  = isset($post['development_plan']) ? trim($post['development_plan']) : $appraisal->development_plan;
+                $passTo           = isset($post['pass_to']) ? trim($post['pass_to']) : $appraisal->pass_to;
 
                 $appraisal->evaluator_comment = $evaluatorComment;
                 $appraisal->development_plan  = $developmentPlan;
+                $appraisal->pass_to           = $passTo;
                 $appraisal->updated_by        = $userId;
                 $this->model->save($appraisal);
 
@@ -1930,16 +1935,18 @@ class AppraisalEvaluation extends BaseController
                 }
 
                 if ($actionType === 'submit') {
-                    $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan);
+                    $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan, $passTo);
                 }
 
             } elseif ($userMode === 'REVIEWER') {
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
                 $developmentPlan  = isset($post['development_plan']) ? trim($post['development_plan']) : $appraisal->development_plan;
+                $passTo           = isset($post['pass_to']) ? trim($post['pass_to']) : $appraisal->pass_to;
                 $reviewerComment  = isset($post['reviewer_comment']) ? trim($post['reviewer_comment']) : $appraisal->reviewer_comment;
 
                 $appraisal->evaluator_comment = $evaluatorComment;
                 $appraisal->development_plan  = $developmentPlan;
+                $appraisal->pass_to           = $passTo;
                 $appraisal->reviewer_comment  = $reviewerComment;
                 $appraisal->updated_by        = $userId;
                 $this->model->save($appraisal);
@@ -1964,14 +1971,16 @@ class AppraisalEvaluation extends BaseController
                     $this->model->save($appraisal);
                 }
             } elseif ($userMode === 'HR') {
-                // Intervensi HR mode: HR can edit responses, evaluator comment, development plan, or finalize
+                // Intervensi HR mode: HR can edit responses, evaluator comment, development plan, pass_to, or finalize
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
                 $developmentPlan  = isset($post['development_plan']) ? trim($post['development_plan']) : $appraisal->development_plan;
+                $passTo           = isset($post['pass_to']) ? trim($post['pass_to']) : $appraisal->pass_to;
                 $reviewerComment  = isset($post['reviewer_comment']) ? trim($post['reviewer_comment']) : $appraisal->reviewer_comment;
                 $employeeComment  = isset($post['employee_comment']) ? trim($post['employee_comment']) : $appraisal->employee_comment;
 
                 $appraisal->evaluator_comment = $evaluatorComment;
                 $appraisal->development_plan  = $developmentPlan;
+                $appraisal->pass_to           = $passTo;
                 $appraisal->reviewer_comment  = $reviewerComment;
                 if ($employeeComment !== null) {
                     $appraisal->employee_comment = $employeeComment;
@@ -2061,6 +2070,9 @@ class AppraisalEvaluation extends BaseController
             if (isset($post['development_plan'])) {
                 $appraisal->development_plan = $post['development_plan'];
             }
+            if (isset($post['pass_to'])) {
+                $appraisal->pass_to = $post['pass_to'];
+            }
             if (isset($post['reviewer_comment'])) {
                 $appraisal->reviewer_comment = $post['reviewer_comment'];
             }
@@ -2136,9 +2148,10 @@ class AppraisalEvaluation extends BaseController
 
             $evaluatorComment = $post['evaluator_comment'] ?? $appraisal->evaluator_comment;
             $developmentPlan  = $post['development_plan'] ?? $appraisal->development_plan;
+            $passTo           = $post['pass_to'] ?? $appraisal->pass_to;
 
             // Transition status via workflow service
-            $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan);
+            $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan, $passTo);
 
             return $this->response->setJSON(message('success', true, 'Evaluasi kinerja berhasil disubmit!'));
         } catch (Exception $e) {

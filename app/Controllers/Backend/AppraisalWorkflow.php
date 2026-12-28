@@ -49,6 +49,7 @@ class AppraisalWorkflow extends BaseController
         $post             = $this->request->getPost();
         $evaluatorComment = $post['evaluator_comment'] ?? null;
         $developmentPlan  = $post['development_plan'] ?? null;
+        $passTo           = $post['pass_to'] ?? null;
 
         try {
             $appraisal = $this->model->find((int) $id);
@@ -72,7 +73,7 @@ class AppraisalWorkflow extends BaseController
                 $this->scoringService->saveResponses((int) $id, $responseList, $userId, 'EVALUATOR');
             }
 
-            $appraisal = $this->workflowService->submitByEvaluator((int) $id, $userId, $evaluatorComment, $developmentPlan);
+            $appraisal = $this->workflowService->submitByEvaluator((int) $id, $userId, $evaluatorComment, $developmentPlan, $passTo);
 
             return $this->response->setJSON(message('success', true, 'Evaluasi berhasil disubmit ke tahapan berikutnya.', $appraisal));
         } catch (\Throwable $e) {

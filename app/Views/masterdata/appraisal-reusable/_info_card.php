@@ -9,6 +9,16 @@
     $isDraftSt         = ($curSt === \App\Models\M_Appraisal::STATUS_PENILAIAN || strpos($curSt, 'DRAFT') !== false);
     $appraisalId       = (int) ($appraisal_id ?? ($appraisal->md_appraisal_id ?? 0));
     $canShowAttendance = ($displayMode === 'edit') && empty($is_preview) && $appraisalId > 0;
+    $canEditAttachment = ($userMode === 'EVALUATOR')
+        && ($displayMode === 'edit')
+        && $isDraftSt
+        && empty($is_preview)
+        && $appraisalId > 0;
+    $canViewAttachment = !$canEditAttachment
+        && in_array($userMode, ['EVALUATOR', 'REVIEWER', 'HR', 'VIEW'], true)
+        && ($displayMode !== 'compare')
+        && empty($is_preview)
+        && $appraisalId > 0;
 ?>
 
 <!-- I. INFORMASI KARYAWAN & SIKLUS EVALUASI -->
@@ -37,21 +47,32 @@
             <?php endif; ?>
         </div>
 
-        <?php if ($displayMode === 'edit'): ?>
+        <?php if ($displayMode === 'edit' || $canViewAttachment): ?>
             <div class="d-flex align-items-center" style="gap: 8px;">
+                <?php if ($canEditAttachment): ?>
+                    <button type="button" class="btn btn-sm btn-close-preview" onclick="window.AppraisalAttachmentModal && AppraisalAttachmentModal.open({ mode: 'edit', appraisalId: <?= $appraisalId ?> })">
+                        <i class="fas fa-paperclip mr-1" aria-hidden="true"></i> Lampiran
+                    </button>
+                <?php elseif ($canViewAttachment): ?>
+                    <button type="button" class="btn btn-sm btn-close-preview" onclick="window.AppraisalAttachmentModal && AppraisalAttachmentModal.open({ mode: 'readonly', appraisalId: <?= $appraisalId ?> })">
+                        <i class="fas fa-paperclip mr-1" aria-hidden="true"></i> Lihat Lampiran
+                    </button>
+                <?php endif; ?>
                 <?php if ($canShowAttendance): ?>
                     <button type="button" class="btn btn-sm btn-close-preview" onclick="showAttendanceSummaryModal('<?= $appraisalId ?>')">
                         <i class="fas fa-user-clock mr-1" aria-hidden="true"></i> Rekap Absensi
                     </button>
                 <?php endif; ?>
-                <?php if (! empty($is_preview)): ?>
-                    <button type="button" data-dismiss="modal" class="btn btn-sm btn-close-preview">
-                        <i class="fas fa-times mr-1" aria-hidden="true"></i> Tutup Pratinjau
-                    </button>
-                <?php else: ?>
-                    <button type="button" onclick="$('.close_form').click();" class="btn btn-sm btn-close-preview">
-                        <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Kembali ke Daftar Tugas
-                    </button>
+                <?php if ($displayMode === 'edit'): ?>
+                    <?php if (! empty($is_preview)): ?>
+                        <button type="button" data-dismiss="modal" class="btn btn-sm btn-close-preview">
+                            <i class="fas fa-times mr-1" aria-hidden="true"></i> Tutup Pratinjau
+                        </button>
+                    <?php else: ?>
+                        <button type="button" onclick="$('.close_form').click();" class="btn btn-sm btn-close-preview">
+                            <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Kembali ke Daftar Tugas
+                        </button>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
