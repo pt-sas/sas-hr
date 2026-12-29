@@ -886,6 +886,7 @@ class Dashboard extends BaseController
             }
         }
 
+        $excludedStatusIds   = [$this->Status_RESIGN, $this->Status_PENSIUN];
         $excludedStatusNames = ['RESIGN', 'PENSIUN'];
         $excludedLevellings  = [100001]; // DIREKSI: Whitelisted from mandatory attendance tracking
 
@@ -898,6 +899,14 @@ class Dashboard extends BaseController
                 ->join('md_status s', 's.md_status_id = e.md_status_id', 'left')
                 ->where('e.isactive', 'Y')
                 ->whereNotIn('e.md_levelling_id', $excludedLevellings)
+                ->groupStart()
+                    ->whereNotIn('e.md_status_id', $excludedStatusIds)
+                    ->orWhere('e.md_status_id IS NULL')
+                ->groupEnd()
+                ->groupStart()
+                    ->where('s.isactive', 'Y')
+                    ->orWhere('s.md_status_id IS NULL')
+                ->groupEnd()
                 ->groupStart()
                     ->where('e.registerdate IS NULL')
                     ->orWhere("CAST(e.registerdate AS CHAR) = '0000-00-00'")

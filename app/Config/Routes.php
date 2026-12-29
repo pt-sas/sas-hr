@@ -935,6 +935,9 @@ $routes->group('sas', ['filter' => 'auth'], function ($routes) {
 
     // PA ATTACHMENT
     $routes->get('penilaian/attachments/(:num)', 'Backend\AppraisalAttachment::list/$1');
+    $routes->post('penilaian/attachments/upload/(:num)', 'Backend\AppraisalAttachment::upload/$1');
+    $routes->get('penilaian/attachments/(:num)', 'Backend\AppraisalAttachment::preview/$1');
+    $routes->post('penilaian/attachments/(:num)', 'Backend\AppraisalAttachment::destroy/$1');
 });
 
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], function ($routes) {
