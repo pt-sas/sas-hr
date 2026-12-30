@@ -865,6 +865,8 @@ class AppraisalEvaluation extends BaseController
             $dutaName = $userRow->name ?? null;
         }
 
+        $attPerms = $this->resolveAttachmentPermissions($appraisal, $cycle, $empId, $userId, $isAdmin);
+
         $data = [
             'appraisal_id'           => (int) $id,
             'appraisal'              => $appraisal,
@@ -878,9 +880,38 @@ class AppraisalEvaluation extends BaseController
             'user_mode'              => $mode,
             'is_duta_acknowledgment' => $isDuta,
             'duta_name'              => $dutaName,
+            'can_edit_attachment'    => $attPerms['can_edit_attachment'],
+            'can_view_attachment'    => $attPerms['can_view_attachment'],
         ];
 
         return $this->template->render('masterdata/appraisal-filling/form_appraisal_filling', $data);
+    }
+
+    /**
+     * Resolve attachment button permissions (1-to-1 with AppraisalAttachment controller):
+     * - Edit (upload/delete): actual Evaluator OR HR Admin (W_Emp_Admin), while status === PENILAIAN and cycle is OPEN (< Stage 6).
+     * - View (readonly): actual Evaluator, actual Reviewer, HR Admin (W_Emp_Admin), or All-Data (W_Emp_All_Data).
+     * - Appraised Employee / Duta: always hidden.
+     */
+    protected function resolveAttachmentPermissions($appraisal, $cycle, int $empId, int $userId, bool $isAdmin): array
+    {
+        $isAllData         = $userId > 0 && (bool) $this->access->getUserRoleName($userId, 'W_Emp_All_Data');
+        $isActualEvaluator = $empId > 0 && $empId === (int) $appraisal->snapshot_evaluator_id;
+        $isActualReviewer  = $empId > 0 && $empId === (int) $appraisal->snapshot_reviewer_id;
+        $cycleStage        = $this->resolveCycleStage($cycle);
+        $isCycleOpen       = $cycle && $cycle->status === M_AppraisalCycle::STATUS_OPEN && $cycleStage < 6;
+
+        $canEdit = ($isActualEvaluator || $isAdmin)
+            && $appraisal->status === M_Appraisal::STATUS_PENILAIAN
+            && $isCycleOpen;
+
+        $canView = ! $canEdit
+            && ($isActualEvaluator || $isActualReviewer || $isAdmin || $isAllData);
+
+        return [
+            'can_edit_attachment' => $canEdit,
+            'can_view_attachment' => $canView,
+        ];
     }
 
     /**
@@ -960,6 +991,8 @@ class AppraisalEvaluation extends BaseController
             $dutaName = $userRow->name ?? null;
         }
 
+        $attPerms = $this->resolveAttachmentPermissions($appraisal, $cycle, $empId, $userId, $isAdmin);
+
         return [
             'appraisal_id'           => (int) $id,
             'appraisal'              => $appraisal,
@@ -973,6 +1006,8 @@ class AppraisalEvaluation extends BaseController
             'user_mode'              => $mode,
             'is_duta_acknowledgment' => $isDuta,
             'duta_name'              => $dutaName,
+            'can_edit_attachment'    => $attPerms['can_edit_attachment'],
+            'can_view_attachment'    => $attPerms['can_view_attachment'],
         ];
     }
 
@@ -1050,6 +1085,8 @@ class AppraisalEvaluation extends BaseController
             $dutaAckName = $ackLog->actor_name ?? 'Duta';
         }
 
+        $attPerms = $this->resolveAttachmentPermissions($appraisal, $cycle, $empId, $userId, $isAdmin);
+
         $data = [
             'appraisal_id'         => (int) $id,
             'appraisal'            => $appraisal,
@@ -1060,6 +1097,8 @@ class AppraisalEvaluation extends BaseController
             'template_snapshot'    => $snapshot,
             'responses_by_item_id' => $responsesByItemId,
             'duta_ack_name'        => $dutaAckName,
+            'can_edit_attachment'  => $attPerms['can_edit_attachment'],
+            'can_view_attachment'  => $attPerms['can_view_attachment'],
         ];
 
         helper('appraisal_view');

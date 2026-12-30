@@ -273,7 +273,7 @@
         background: #f8fafc;
         border: 1px solid var(--ap-line, #e2e8f0);
         border-radius: 8px;
-        min-height: 320px;
+        min-height: 440px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -282,13 +282,13 @@
     }
     #modal_attachment .ap-att-preview-stage img {
         max-width: 100%;
-        max-height: 55vh;
+        max-height: 68vh;
         border-radius: 6px;
         object-fit: contain;
     }
     #modal_attachment .ap-att-preview-stage iframe {
         width: 100%;
-        height: 55vh;
+        height: 68vh;
         border: 0;
         border-radius: 4px;
     }
@@ -303,8 +303,18 @@
     }
 </style>
 
-<div class="modal fade" id="modal_attachment" tabindex="-1" role="dialog" aria-labelledby="modalAttachmentTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" role="document">
+<?php
+    $attMaxFiles   = \App\Controllers\Backend\AppraisalAttachment::MAX_FILES;
+    $attMaxSizeMb  = round(\App\Controllers\Backend\AppraisalAttachment::MAX_FILE_SIZE / (1024 * 1024), 1);
+    $attAllowedExt = \App\Controllers\Backend\AppraisalAttachment::ALLOWED_EXT;
+    $attAccepted   = implode(',', array_map(static fn($e) => '.' . $e, $attAllowedExt));
+    $attExtLabel   = strtoupper(implode(', ', $attAllowedExt));
+?>
+<div class="modal fade" id="modal_attachment" tabindex="-1" role="dialog" aria-labelledby="modalAttachmentTitle" aria-hidden="true"
+     data-max-files="<?= (int) $attMaxFiles ?>"
+     data-max-size-mb="<?= esc($attMaxSizeMb) ?>"
+     data-accepted-files="<?= esc($attAccepted) ?>">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <div class="d-flex align-items-center">
@@ -333,7 +343,7 @@
                                 </div>
                                 <h4 class="message">Drag &amp; drop file di sini, atau klik untuk memilih</h4>
                                 <div class="note">
-                                    Mendukung banyak file &middot; PDF, JPG, PNG, XLSX, DOCX &middot; Maks. 5 MB per file
+                                    Maks. <?= (int) $attMaxFiles ?> file &middot; <?= esc($attExtLabel) ?> &middot; Maks. <?= esc($attMaxSizeMb) ?> MB per file
                                 </div>
                             </div>
                         </form>

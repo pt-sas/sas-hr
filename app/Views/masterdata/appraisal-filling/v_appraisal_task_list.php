@@ -503,6 +503,9 @@
     </div>
 </div>
 
+<?= $this->include('Views/masterdata/appraisal-reusable/modal_attachment') ?>
+
+<script src="<?= base_url('custom/js/appraisal-attachment-modal.js') ?>"></script>
 <script src="<?= base_url('custom/js/appraisal-filling.js') ?>"></script>
 <script>
 (function () {

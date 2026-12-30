@@ -9,13 +9,12 @@
     $isDraftSt         = ($curSt === \App\Models\M_Appraisal::STATUS_PENILAIAN || strpos($curSt, 'DRAFT') !== false);
     $appraisalId       = (int) ($appraisal_id ?? ($appraisal->md_appraisal_id ?? 0));
     $canShowAttendance = ($displayMode === 'edit') && empty($is_preview) && $appraisalId > 0;
-    $canEditAttachment = ($userMode === 'EVALUATOR')
+    $canEditAttachment = ! empty($can_edit_attachment)
         && ($displayMode === 'edit')
-        && $isDraftSt
         && empty($is_preview)
         && $appraisalId > 0;
-    $canViewAttachment = !$canEditAttachment
-        && in_array($userMode, ['EVALUATOR', 'REVIEWER', 'HR', 'VIEW'], true)
+    $canViewAttachment = ! $canEditAttachment
+        && ! empty($can_view_attachment)
         && ($displayMode !== 'compare')
         && empty($is_preview)
         && $appraisalId > 0;

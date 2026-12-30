@@ -3,26 +3,31 @@
 namespace App\Controllers\Backend;
 
 use App\Controllers\BaseController;
+use App\Models\M_SysFile;
 use App\Models\M_Appraisal;
-use App\Models\M_AppraisalAttachment;
+use App\Entities\SysFile;
 use App\Services\AppraisalCycleServices;
+use App\Services\FileStorageServices;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
-use Override;
 use Psr\Log\LoggerInterface;
 
 class AppraisalAttachment extends BaseController{
-    private const MAX_FILE_SIZE = 3 * 1024 * 1024;
-    private const MAX_FILES = 5;
-    private const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'xlsx', 'xls', 'doc', 'docx'];
+    public const MAX_FILE_SIZE = 2 * 1024 * 1024;
+    public const MAX_FILES = 5;
+    public const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'xlsx', 'xls', 'doc', 'docx'];
+
+    protected M_Appraisal $appraisalModel;
+    protected AppraisalCycleServices $cycleService;
+    protected FileStorageServices $fileStorage;
 
     public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)
     {
         parent::initController($request, $response, $logger);
 
         $this->appraisalModel = new M_Appraisal();
-        $this->attachmentModel = new M_AppraisalAttachment();
         $this->cycleService = new AppraisalCycleServices();
+        $this->fileStorage = new FileStorageServices();
         $this->db = \Config\Database::connect(); 
     }
 
@@ -46,7 +51,7 @@ class AppraisalAttachment extends BaseController{
     }
 
     protected function canView($appraisal, array $actor): bool{
-        if($actor['isAdmin'] || $actor['allData']){
+        if($actor['isAdmin'] || $actor['isAllData']){
             return true;
         }
         $empId = $actor['empId'];
@@ -58,30 +63,31 @@ class AppraisalAttachment extends BaseController{
     }
 
     protected function canEdit($appraisal, array $actor): bool{
-        if($actor['empId'] <= 0){
+        if($appraisal->status !== M_Appraisal::STATUS_PENILAIAN){
             return false;
         }
 
-        return $actor['empId'] === (int) $appraisal->snapshot_evaluator_id && $appraisal->status === M_Appraisal::STATUS_PENILAIAN;
+        if($actor['isAdmin']){
+            return true;
+        }
+
+        return $actor['empId'] > 0 && $actor['empId'] === (int) $appraisal->snapshot_evaluator_id;
     }
 
-    protected function formatItem($att): array{
-        $id = (int) $att->md_appraisal_attachment_id;
-
+    protected function formatItem(SysFile $file): array{    
         return [
-            'id' => $id,
-            'name' => $att->file_name,
-            'size' => $att->file_size,
-            'mime' => $att->mime_type,
-            'description' => $att->description,
-            'url' => $site_url("sas/penilaian/attachments/preview/{$id}"),
-            'created_at' => (string) $att->created_at,
+            'id' => $file->file_uuid,
+            'name' => $file->original_name,
+            'size' => $file->file_size,
+            'mime' => $file->mime_type,
+            'url' => site_url("sas/penilaian/attachments/preview/{$file->file_uuid}"),
+            'created_at' => (string) $file->created_at,
         ];
     }
 
     public function list($appraisalId = null){
         $appraisal = $this->appraisalModel->find((int) $appraisalId);
-        if (! $appraisal || $appraisal->isActive !== 'Y'){
+        if (! $appraisal || $appraisal->isactive !== 'Y'){
             return $this->response->setStatusCode(404)
                 -> setJSON(message('error', false, 'Form penilaian tidak ditemukan.'));
         }
@@ -89,10 +95,10 @@ class AppraisalAttachment extends BaseController{
         $actor = $this->getCurrentActor();
         if(! $this->canView($appraisal, $actor)){
             return $this->response->setStatusCode(403)
-                ->setJSON(message('error', false, 'Anda tidak memiliki akses ke lampuran ini'));
+                ->setJSON(message('error', false, 'Anda tidak memiliki akses ke lampiran ini'));
         }
 
-        $rows = $this->attachmentModel->getMetadataByAppraisal((int) $appraisalId);
+        $rows = $this->fileStorage->list(SysFile::ENTITY_APPRAISAL, (int) $appraisalId, 'ATTACHMENT');
         $items = array_map([$this, 'formatItem'], $rows);
 
         return $this->response->setJSON(message('success', true, 'OK', $items));
@@ -100,7 +106,7 @@ class AppraisalAttachment extends BaseController{
 
     public function upload($appraisalId = null){
         $appraisal = $this->appraisalModel->find((int) $appraisalId);
-        if(! $appraisal || $appraisal->isActive !== 'Y'){
+        if(! $appraisal || $appraisal->isactive !== 'Y'){
             return $this->response->setStatusCode(404)
                 ->setJSON(message('error', false, 'Form penilaian tidak ditemukan'));
         }
@@ -123,7 +129,7 @@ class AppraisalAttachment extends BaseController{
         if(! empty($uploaded['files'])){
             $files = is_array($uploaded['files']) ? $uploaded['files'] : [$uploaded['files']];
         } else if (!empty($uploaded['file'])){
-            $files = is_array($uploaded['file'])? $uploaded['file'] : [$uploaded['files']];
+            $files = is_array($uploaded['file'])? $uploaded['file'] : [$uploaded['file']];
         }
 
         if(empty($files)){
@@ -131,87 +137,66 @@ class AppraisalAttachment extends BaseController{
                 ->setJSON(message('error', false, 'Tidak ada file yang terpilih'));
         }
 
-        $existingCount = $this->attachmentModel->countByAppraisal((int) $appraisalId);
+        $existingCount = $this->fileStorage->count(SysFile::ENTITY_APPRAISAL, (int) $appraisalId, 'ATTACHMENT');
         if($existingCount + count($files) > self::MAX_FILES){
             return $this->response->setStatusCode(400)
                 ->setJSON(message('error', false, 'Maksimal ' . self::MAX_FILES . ' lampiran per penilaian'));
         }
 
         $saved = [];
-        foreach($files as $file){
-            if(!$file->isValid()){
-                return $this->response->setStatusCode(400)
-                    ->setJSON(message('error', false, 'Upload gagal: '. $file->getErrorString()));
+        try{
+            foreach($files as $idx => $file){
+                $sysFile = $this->fileStorage->upload($file, SysFile::ENTITY_APPRAISAL, (int) $appraisalId, [
+                    'category' => 'ATTACHMENT',
+                    'visibility' => SysFile::VISIBILITY_RESTRICTED,
+                    'sort_order' => $existingCount + $idx + 1,
+                    'max_size'  => self::MAX_FILE_SIZE,
+                    'allowed_ext' => self::ALLOWED_EXT,
+                    'user_id' => $actor['userId'],
+                ]);
+                $saved[] = $this->formatItem($sysFile);
             }
-            $ext = strtolower((string) $file->getClientExtension());
-            if(!in_array($ext, self::ALLOWED_EXT, true)){
-                return $this->response->setStatusCode(400)
-                    ->setJSON(message('error', false, "Tipe file '{$file->getClientName()}' tidak didukung."));
-            }
-            if($file->getSize() > self::MAX_FILE_SIZE){
-                return $this->response->setStatusCode(400)
-                    ->setJSON(message('error', false, "Ukuran file '{$file->getClientName()}' melebihi batas."));
-            }
-            $binary = file_get_contents($file->getTempName());
-            if($binary === false){
-                return $this->response->setStatusCode(400)
-                    ->setJSOn(message('error', false, 'Gagal membaca konten file.'));
-            }
-            
-            $insertId = $this->attachmentModel->insert([
-                'md_appraisal_id' => (int) $appraisalId,
-                'file_name' => $file->getClientName(),
-                'mime_type' => $file->getMimeType()? : 'application/octet-stream',
-                'file_size' => (int) $file->getSize(),
-                'file_data' => $binary,
-                'isactive'  => 'Y',
-                'created_by' => $actor['userId'],
-                'updated_by' => $actor['userId'],
-            ]);
-
-            if($insertId){
-                $meta = $this->attachmentModel->findActiveMeta((int) $insertId);
-                if($meta){
-                    $saved[] = $this->formatItem($meta);
-                }
-            }
+        } catch(\Throwable $e){
+            return $this->response->setStatusCode(400)
+                ->setJSON(message('error', false, $e->getMessage()));
         }
-        return $this->response->setJSON(message('success', true, count($saved) . ' lampiran berhasil diunggah.' . $saved));
+
+        return $this->response->setJSON(message('success', true, count($saved) . ' lampiran berhasil diunggah.', $saved));
     }
 
-    public function preview($attachmentId=null){
-        $att = $this->attachmentModel->findActiveWithFile((int) $attachmentId);
-        if(!$att){
+    public function preview(?string $uuid=null){
+        if(empty($uuid)){
+            return $this->response->setStatusCode(400)
+                ->setBody('Lampiran tidak ditemukan.');
+        }
+
+        $file = $this->fileStorage->findForEntity($uuid, SysFile::ENTITY_APPRAISAL);
+        if(!$file){
             return $this->response->setStatusCode(404)
                 ->setBody('Lampiran tidak ditemukan.');
         }
 
-        $appraisal = $this->appraisalModel->find((int) $att->md_appraisal_id);
+        $appraisal = $this->appraisalModel->find((int) $file->entity_id);
         $actor = $this->getCurrentActor();
         if(!$appraisal || !$this->canView($appraisal, $actor)){
             return $this->response->setStatusCode(403)->setBody('Akses ditolak.');
         }
 
-        $forceDownload = (string) $this->request->getGet('download') === '1';
-        $disposition = (!$forceDownload && $att->isPreviewable()) ? 'inline' : 'attachment';
-        $safeName = str_replace(['"', '\r', "\n"], '', $att->file_name);
-
-        return $this->response
-            ->setHeader('Content-Type', $att->mime_type)
-            ->setHeader('Content-Disposition', $disposition . '; filename=' . $safeName . '"')
-            ->setHeader('Content-Length', (string) strlen($att->file_date))
-            ->setHeader('X-Content-Type-Options', 'nosniff')
-            ->setHeader('Cache-Control', 'private, max-age=200')
-            ->setBody($att->file_data); 
+        return $this->fileStorage->streamResponse($file, $this->request, $this->response);
     }
 
-    public function destroy($attachmentId = null){
-        $att = $this->attachmentModel->findActiveWithFile((int) $attachmentId);
-        if(!$att){
+    public function destroy(?string $uuid=null){
+        if(empty($uuid)){
+            return $this->response->setStatusCode(400)
+                ->setJSON(message('error', false, 'Lampiran tidak ditemukan.'));
+        }
+        $file = $this->fileStorage->findForEntity($uuid, SysFile::ENTITY_APPRAISAL);
+        if(!$file){
             return $this->response->setStatusCode(404)
                 ->setJSON(message('error', false, 'Lampiran tidak ditemukan.'));
         }
-        $appraisal = $this->appraisalModel->find((int) $att->md_appraisal_id);
+
+        $appraisal = $this->appraisalModel->find((int) $file->entity_id);
         $actor = $this->getCurrentActor();
         if(!$appraisal || !$this->canEdit($appraisal, $actor)){
             return $this->response->setStatusCode(403)
@@ -225,7 +210,7 @@ class AppraisalAttachment extends BaseController{
                 ->setJSON(message('error', false, $e->getMessage()));
         }
 
-        $this->attachmentModel->delete((int) $attachmentId);
+        $this->fileStorage->delete($file, $actor['userId']);
         return $this->response->setJSON(message('success', true, 'Lampiran berhasil terhapus.'));
     }
 }
