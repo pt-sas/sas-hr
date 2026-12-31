@@ -11,7 +11,7 @@
     'use strict';
 
     var DEFAULT_MAX_FILES = 5;
-    var DEFAULT_MAX_SIZE_MB = 5;
+    var DEFAULT_MAX_SIZE_MB = 2;
     var DEFAULT_ACCEPTED_FILES = '.pdf,.jpg,.jpeg,.png,.xlsx,.xls,.doc,.docx';
     var dzInstance = null;
     var currentMode = 'edit';
@@ -203,6 +203,7 @@
             uploadMultiple: true,
             parallelUploads: limits.maxFiles,
             maxFilesize: limits.maxSizeMb, // MB
+            filesizeBase: 1024, // Match PHP binary MB (1024 * 1024)
             acceptedFiles: limits.acceptedFiles,
             previewsContainer: '#ap_attachment_list',
             previewTemplate: previewTemplate,
