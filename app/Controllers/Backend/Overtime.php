@@ -459,7 +459,7 @@ class Overtime extends BaseController
 
                     $whereClause = "md_employee.isactive = 'Y'";
                     $whereClause .= " AND md_employee_branch.md_branch_id = {$post['md_branch_id']}";
-                    $whereClause .= " AND md_employee.md_status_id <> {$this->Status_RESIGN}";
+                    $whereClause .= " AND md_employee.md_status_id NOT IN ({$this->Status_RESIGN}, {$this->Status_NONAKTIF})";
 
                     if ($empList) {
                         $whereClause .= " AND md_employee.md_employee_id IN (" . implode(", ", $empList) . ")";
@@ -506,7 +506,7 @@ class Overtime extends BaseController
             foreach ($detail as $row) :
                 $whereClause = "md_employee.isactive = 'Y'";
                 $whereClause .= " AND md_employee_branch.md_branch_id = {$header->md_branch_id}";
-                $whereClause .= " AND md_employee.md_status_id <> {$this->Status_RESIGN}";
+                $whereClause .= " AND md_employee.md_status_id NOT IN ({$this->Status_RESIGN}, {$this->Status_NONAKTIF})";
 
                 if ($empList) {
                     $whereClause .= " AND md_employee.md_employee_id IN (" . implode(", ", $empList) . ")";

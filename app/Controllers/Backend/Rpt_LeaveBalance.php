@@ -161,7 +161,7 @@ class Rpt_LeaveBalance extends BaseController
             $whereEmp = "md_employee_id IN ($arrEmpStr)";
         }
 
-        $whereEmp .= " AND md_status_id NOT IN (100002,100003,100004,100005,100006,100007,100008)";
+        $whereEmp .= " AND md_status_id NOT IN (100002,100003,100004,100005,100006,100007,100008, 100009)";
 
         $data = [
             'year'          => date('Y'),

@@ -334,8 +334,8 @@ class Dashboard extends BaseController
         $currentMonth = $dt->format('m');
         $currentYear  = $dt->format('Y');
 
-        $months = ['01'=>'Jan','02'=>'Feb','03'=>'Mar','04'=>'Apr','05'=>'Mei','06'=>'Jun','07'=>'Jul','08'=>'Agu','09'=>'Sep','10'=>'Okt','11'=>'Nov','12'=>'Des'];
-        $days   = ['Sun'=>'Ming','Mon'=>'Sen','Tue'=>'Sel','Wed'=>'Rab','Thu'=>'Kam','Fri'=>'Jum','Sat'=>'Sab'];
+        $months = ['01' => 'Jan', '02' => 'Feb', '03' => 'Mar', '04' => 'Apr', '05' => 'Mei', '06' => 'Jun', '07' => 'Jul', '08' => 'Agu', '09' => 'Sep', '10' => 'Okt', '11' => 'Nov', '12' => 'Des'];
+        $days   = ['Sun' => 'Ming', 'Mon' => 'Sen', 'Tue' => 'Sel', 'Wed' => 'Rab', 'Thu' => 'Kam', 'Fri' => 'Jum', 'Sat' => 'Sab'];
 
         $wStart = null;
         if ($mode === 'day') {
@@ -343,7 +343,6 @@ class Dashboard extends BaseController
             $nextDate   = (clone $dt)->modify('+1 day')->format('Y-m-d');
             $rangeStart = $rangeEnd = $dt->format('Y-m-d');
             $dateLabel  = ($days[$dt->format('D')] ?? $dt->format('D')) . ', ' . $dt->format('j') . ' ' . ($months[$dt->format('m')] ?? $dt->format('M')) . ' ' . $dt->format('Y');
-
         } elseif ($mode === 'week') {
             $prevDate   = (clone $dt)->modify('-1 week')->format('Y-m-d');
             $nextDate   = (clone $dt)->modify('+1 week')->format('Y-m-d');
@@ -355,14 +354,13 @@ class Dashboard extends BaseController
 
             if ($wStart->format('Y') !== $wEnd->format('Y')) {
                 $dateLabel = $wStart->format('j') . ' ' . ($months[$wStart->format('m')] ?? $wStart->format('M')) . ' ' . $wStart->format('Y')
-                           . ' – ' . $wEnd->format('j') . ' ' . ($months[$wEnd->format('m')] ?? $wEnd->format('M')) . ' ' . $wEnd->format('Y');
+                    . ' – ' . $wEnd->format('j') . ' ' . ($months[$wEnd->format('m')] ?? $wEnd->format('M')) . ' ' . $wEnd->format('Y');
             } elseif ($wStart->format('m') !== $wEnd->format('m')) {
                 $dateLabel = $wStart->format('j') . ' ' . ($months[$wStart->format('m')] ?? $wStart->format('M'))
-                           . ' – ' . $wEnd->format('j') . ' ' . ($months[$wEnd->format('m')] ?? $wEnd->format('M')) . ' ' . $wEnd->format('Y');
+                    . ' – ' . $wEnd->format('j') . ' ' . ($months[$wEnd->format('m')] ?? $wEnd->format('M')) . ' ' . $wEnd->format('Y');
             } else {
                 $dateLabel = $wStart->format('j') . ' – ' . $wEnd->format('j') . ' ' . ($months[$wEnd->format('m')] ?? $wStart->format('M')) . ' ' . $wEnd->format('Y');
             }
-
         } else {
             $firstOfMonth = (clone $dt)->modify('first day of this month');
             $prevDate     = (clone $firstOfMonth)->modify('first day of previous month')->format('Y-m-d');
@@ -681,7 +679,7 @@ class Dashboard extends BaseController
 
         $scheduledDayIds = array_column($schedDays, 'md_day_id');
 
-        $isOffDate = function($wDate) use ($holidayRows, $massLeaveRows) {
+        $isOffDate = function ($wDate) use ($holidayRows, $massLeaveRows) {
             foreach ($holidayRows as $h) {
                 if ($wDate >= $h['start_date'] && $wDate <= $h['end_date']) return true;
             }
@@ -834,7 +832,7 @@ class Dashboard extends BaseController
         $roleId      = (int) (session()->get('sys_role_id') ?? 0);
         $levellingId = $this->resolveEmployeeLevellingId();
 
-        $canViewTeamCard = in_array($roleId, $this->superRoleIds, true) 
+        $canViewTeamCard = in_array($roleId, $this->superRoleIds, true)
             || in_array($levellingId, $this->teamCardLevellings, true);
         $canViewTeamNames = in_array($roleId, $this->superRoleIds, true)
             || in_array($levellingId, $this->managerialLevellings, true);
@@ -887,8 +885,8 @@ class Dashboard extends BaseController
             }
         }
 
-        $excludedStatusIds   = [$this->Status_RESIGN, $this->Status_PENSIUN];
-        $excludedStatusNames = ['RESIGN', 'PENSIUN'];
+        $excludedStatusIds   = [$this->Status_RESIGN, $this->Status_PENSIUN, $this->Status_NONAKTIF];
+        $excludedStatusNames = ['RESIGN', 'PENSIUN', 'NON-AKTIF'];
         $excludedLevellings  = [100001]; // DIREKSI: Whitelisted from mandatory attendance tracking
 
         $subordinateIds   = [];
@@ -901,26 +899,26 @@ class Dashboard extends BaseController
                 ->where('e.isactive', 'Y')
                 ->whereNotIn('e.md_levelling_id', $excludedLevellings)
                 ->groupStart()
-                    ->whereNotIn('e.md_status_id', $excludedStatusIds)
-                    ->orWhere('e.md_status_id IS NULL')
+                ->whereNotIn('e.md_status_id', $excludedStatusIds)
+                ->orWhere('e.md_status_id IS NULL')
                 ->groupEnd()
                 ->groupStart()
-                    ->where('s.isactive', 'Y')
-                    ->orWhere('s.md_status_id IS NULL')
+                ->where('s.isactive', 'Y')
+                ->orWhere('s.md_status_id IS NULL')
                 ->groupEnd()
                 ->groupStart()
-                    ->where('e.registerdate IS NULL')
-                    ->orWhere("CAST(e.registerdate AS CHAR) = '0000-00-00'")
-                    ->orWhere('e.registerdate <=', $today)
+                ->where('e.registerdate IS NULL')
+                ->orWhere("CAST(e.registerdate AS CHAR) = '0000-00-00'")
+                ->orWhere('e.registerdate <=', $today)
                 ->groupEnd()
                 ->groupStart()
-                    ->where('e.resigndate IS NULL')
-                    ->orWhere("CAST(e.resigndate AS CHAR) = '0000-00-00'")
-                    ->orWhere('e.resigndate >', $today)
+                ->where('e.resigndate IS NULL')
+                ->orWhere("CAST(e.resigndate AS CHAR) = '0000-00-00'")
+                ->orWhere('e.resigndate >', $today)
                 ->groupEnd()
                 ->groupStart()
-                    ->whereNotIn('s.name', $excludedStatusNames)
-                    ->orWhere('s.name IS NULL')
+                ->whereNotIn('s.name', $excludedStatusNames)
+                ->orWhere('s.name IS NULL')
                 ->groupEnd();
 
             if (!empty($candidateIds)) {
@@ -997,14 +995,14 @@ class Dashboard extends BaseController
                 ->whereIn('mew.md_employee_id', $subordinateIds)
                 ->where('mew.isactive', 'Y')
                 ->groupStart()
-                    ->where('mew.validfrom IS NULL')
-                    ->orWhere("CAST(mew.validfrom AS CHAR) = '0000-00-00 00:00:00'")
-                    ->orWhere('DATE(mew.validfrom) <=', $endDate)
+                ->where('mew.validfrom IS NULL')
+                ->orWhere("CAST(mew.validfrom AS CHAR) = '0000-00-00 00:00:00'")
+                ->orWhere('DATE(mew.validfrom) <=', $endDate)
                 ->groupEnd()
                 ->groupStart()
-                    ->where('mew.validto IS NULL')
-                    ->orWhere("CAST(mew.validto AS CHAR) = '0000-00-00 00:00:00'")
-                    ->orWhere('DATE(mew.validto) >=', $startDate)
+                ->where('mew.validto IS NULL')
+                ->orWhere("CAST(mew.validto AS CHAR) = '0000-00-00 00:00:00'")
+                ->orWhere('DATE(mew.validto) >=', $startDate)
                 ->groupEnd()
                 ->get()->getResultArray();
 
@@ -1042,8 +1040,14 @@ class Dashboard extends BaseController
             }
 
             $evaluateDailyStats = function ($dateStr) use (
-                $subordinateIds, $offDaysMap, $penugasanMap, $employeeWorkDays, 
-                $attendanceMap, $employeeRegDates, $employeeRsgDates, $teamLeaveMap
+                $subordinateIds,
+                $offDaysMap,
+                $penugasanMap,
+                $employeeWorkDays,
+                $attendanceMap,
+                $employeeRegDates,
+                $employeeRsgDates,
+                $teamLeaveMap
             ) {
                 $dt        = new \DateTime($dateStr);
                 $dayOfWeek = (int) $dt->format('N'); // 1 (Mon) to 7 (Sun)
@@ -1154,7 +1158,6 @@ class Dashboard extends BaseController
                         }
                     }
                 }
-
             } elseif ($mode === 'week' && $wStart) {
                 $dayLabels         = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum'];
                 $monday            = clone $wStart;
@@ -1179,7 +1182,6 @@ class Dashboard extends BaseController
                 }
 
                 $teamRate = $totalTeamCapacity > 0 ? (int) round(($teamPresent / $totalTeamCapacity) * 100) : null;
-
             } else {
                 $firstDayOfMonth   = new \DateTime("{$currentYear}-{$currentMonth}-01");
                 $totalTeamCapacity = 0;
@@ -1344,7 +1346,7 @@ class Dashboard extends BaseController
         $levellingId = $this->resolveEmployeeLevellingId();
 
         // Executives/GM, Super Admins, HR, and Managers (100001, 100002)
-        $canViewSubmissions = in_array($roleId, $this->superRoleIds, true) 
+        $canViewSubmissions = in_array($roleId, $this->superRoleIds, true)
             || in_array($levellingId, [100001, 100002], true);
 
         if ($canViewSubmissions) {
@@ -1580,7 +1582,7 @@ class Dashboard extends BaseController
             $scope      = $this->request->getGet('level') ?? $this->request->getGet('scope') ?? 'team';
             $divisionId = $this->request->getGet('division');
             $branchId   = $this->request->getGet('branch');
-            
+
             $rawCats    = $this->request->getGet('categories');
             $categories = is_array($rawCats) ? $rawCats : explode(',', (string) $rawCats);
             $categories = array_filter(array_map('trim', $categories));
@@ -1635,18 +1637,18 @@ class Dashboard extends BaseController
                 if ($isFiltering) {
                     if ($selectedBranch !== null) {
                         $empBuilder->join('md_employee_branch eb', 'eb.md_employee_id = e.md_employee_id AND eb.isactive = "Y"', 'inner')
-                                  ->where('eb.md_branch_id', $selectedBranch);
+                            ->where('eb.md_branch_id', $selectedBranch);
                     }
                     if ($selectedDiv !== null) {
                         $empBuilder->join('md_employee_division ed', 'ed.md_employee_id = e.md_employee_id AND ed.isactive = "Y"', 'inner')
-                                  ->where('ed.md_division_id', $selectedDiv);
+                            ->where('ed.md_division_id', $selectedDiv);
                     }
                 } else {
                     $empBuilder->groupStart();
 
                     // 1. Employees in user assigned Branch AND Division
                     if (!empty($myBranchIds) && !empty($myDivIds)) {
-                        $empBuilder->whereIn('e.md_employee_id', function($sub) use ($myBranchIds, $myDivIds) {
+                        $empBuilder->whereIn('e.md_employee_id', function ($sub) use ($myBranchIds, $myDivIds) {
                             return $sub->select('eb.md_employee_id')
                                 ->from('md_employee_branch eb')
                                 ->join('md_employee_division ed', 'ed.md_employee_id = eb.md_employee_id AND ed.isactive = "Y"', 'inner')
@@ -1655,11 +1657,11 @@ class Dashboard extends BaseController
                                 ->where('eb.isactive', 'Y');
                         });
                     } elseif (!empty($myBranchIds)) {
-                        $empBuilder->whereIn('e.md_employee_id', function($sub) use ($myBranchIds) {
+                        $empBuilder->whereIn('e.md_employee_id', function ($sub) use ($myBranchIds) {
                             return $sub->select('md_employee_id')->from('md_employee_branch')->whereIn('md_branch_id', $myBranchIds)->where('isactive', 'Y');
                         });
                     } elseif (!empty($myDivIds)) {
-                        $empBuilder->whereIn('e.md_employee_id', function($sub) use ($myDivIds) {
+                        $empBuilder->whereIn('e.md_employee_id', function ($sub) use ($myDivIds) {
                             return $sub->select('md_employee_id')->from('md_employee_division')->whereIn('md_division_id', $myDivIds)->where('isactive', 'Y');
                         });
                     }
@@ -1688,7 +1690,7 @@ class Dashboard extends BaseController
             ];
 
             $subCats = array_intersect($categories, ['leave', 'team']);
-            $canViewSubmissions = in_array($roleId, $this->superRoleIds, true) 
+            $canViewSubmissions = in_array($roleId, $this->superRoleIds, true)
                 || in_array($levellingId, $this->managerialLevellings, true);
 
             if (!empty($subCats)) {
@@ -1790,13 +1792,13 @@ class Dashboard extends BaseController
                     ->where('e.birthday >', '1900-01-01')
                     ->where("CAST(e.birthday AS CHAR) NOT LIKE '0000%'")
                     ->groupStart()
-                        ->where('e.resigndate IS NULL')
-                        ->orWhere("CAST(e.resigndate AS CHAR) = '0000-00-00'")
-                        ->orWhere('e.resigndate >', $today)
+                    ->where('e.resigndate IS NULL')
+                    ->orWhere("CAST(e.resigndate AS CHAR) = '0000-00-00'")
+                    ->orWhere('e.resigndate >', $today)
                     ->groupEnd()
                     ->groupStart()
-                        ->whereNotIn('s.name', $excludedStatusNames)
-                        ->orWhere('s.name IS NULL')
+                    ->whereNotIn('s.name', $excludedStatusNames)
+                    ->orWhere('s.name IS NULL')
                     ->groupEnd()
                     ->groupBy('e.md_employee_id');
 
@@ -1849,10 +1851,10 @@ class Dashboard extends BaseController
                 if ($startDate && $endDate) {
                     $holidayBuilder->where('startdate <=', $endDate . ' 23:59:59')
                         ->groupStart()
-                            ->where('enddate >=', $startDate . ' 00:00:00')
-                            ->orWhere('enddate IS NULL')
-                            ->orWhere("CAST(enddate AS CHAR) LIKE '0000%'")
-                            ->orWhere("CAST(enddate AS CHAR) = ''")
+                        ->where('enddate >=', $startDate . ' 00:00:00')
+                        ->orWhere('enddate IS NULL')
+                        ->orWhere("CAST(enddate AS CHAR) LIKE '0000%'")
+                        ->orWhere("CAST(enddate AS CHAR) = ''")
                         ->groupEnd();
                 }
 
@@ -1891,10 +1893,10 @@ class Dashboard extends BaseController
                 if ($startDate && $endDate) {
                     $massBuilder->where('startdate <=', $endDate . ' 23:59:59')
                         ->groupStart()
-                            ->where('enddate >=', $startDate . ' 00:00:00')
-                            ->orWhere('enddate IS NULL')
-                            ->orWhere("CAST(enddate AS CHAR) LIKE '0000%'")
-                            ->orWhere("CAST(enddate AS CHAR) = ''")
+                        ->where('enddate >=', $startDate . ' 00:00:00')
+                        ->orWhere('enddate IS NULL')
+                        ->orWhere("CAST(enddate AS CHAR) LIKE '0000%'")
+                        ->orWhere("CAST(enddate AS CHAR) = ''")
                         ->groupEnd();
                 }
 
@@ -1934,7 +1936,6 @@ class Dashboard extends BaseController
             cache()->save($cacheKey, $events, $calTtl);
 
             return $this->response->setJSON($events);
-
         } catch (\Throwable $e) {
             log_message('error', 'Calendar Events Error: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
             return $this->response->setStatusCode(500)->setJSON(['error' => $e->getMessage()]);
@@ -2036,10 +2037,10 @@ class Dashboard extends BaseController
             ->where('isactive', 'Y')
             ->where('startdate <=', $endDate . ' 23:59:59')
             ->groupStart()
-                ->where('enddate >=', $startDate . ' 00:00:00')
-                ->orWhere('enddate IS NULL')
-                ->orWhere("CAST(enddate AS CHAR) = '0000-00-00'")
-                ->orWhere("CAST(enddate AS CHAR) = ''")
+            ->where('enddate >=', $startDate . ' 00:00:00')
+            ->orWhere('enddate IS NULL')
+            ->orWhere("CAST(enddate AS CHAR) = '0000-00-00'")
+            ->orWhere("CAST(enddate AS CHAR) = ''")
             ->groupEnd()
             ->get()->getResultArray();
 
@@ -2059,10 +2060,10 @@ class Dashboard extends BaseController
             ->where('isactive', 'Y')
             ->where('startdate <=', $endDate . ' 23:59:59')
             ->groupStart()
-                ->where('enddate >=', $startDate . ' 00:00:00')
-                ->orWhere('enddate IS NULL')
-                ->orWhere("CAST(enddate AS CHAR) = '0000-00-00'")
-                ->orWhere("CAST(enddate AS CHAR) = ''")
+            ->where('enddate >=', $startDate . ' 00:00:00')
+            ->orWhere('enddate IS NULL')
+            ->orWhere("CAST(enddate AS CHAR) = '0000-00-00'")
+            ->orWhere("CAST(enddate AS CHAR) = ''")
             ->groupEnd()
             ->get()->getResultArray();
 
@@ -2091,9 +2092,9 @@ class Dashboard extends BaseController
             ->where('(mew.isactive = "Y" OR mew.isactive IS NULL)')
             ->where('mew.validfrom <=', $endDate . ' 23:59:59')
             ->groupStart()
-                ->where('mew.validto IS NULL')
-                ->orWhere("CAST(mew.validto AS CHAR) LIKE '0000%'")
-                ->orWhere('mew.validto >=', $startDate . ' 00:00:00')
+            ->where('mew.validto IS NULL')
+            ->orWhere("CAST(mew.validto AS CHAR) LIKE '0000%'")
+            ->orWhere('mew.validto >=', $startDate . ' 00:00:00')
             ->groupEnd()
             ->get()->getResultArray();
 
@@ -2260,7 +2261,9 @@ class Dashboard extends BaseController
 
             if ($isDebug) {
                 $this->debugLog[] = [
-                    'nik' => $nik, 'work_date' => $workDate, 'final_status' => 'MANUAL_HRD_OVERRIDE'
+                    'nik' => $nik,
+                    'work_date' => $workDate,
+                    'final_status' => 'MANUAL_HRD_OVERRIDE'
                 ];
             }
 
@@ -2336,7 +2339,7 @@ class Dashboard extends BaseController
                 $status = 'ABSENT';
                 $tkh    = 0.0;
             }
-        } 
+        }
         // --- B. Clock-In Present, Clock-Out Missing ---
         elseif ($clockIn && !$clockOut) {
             $isLate = ($clockIn > $lateThreshold);
@@ -2354,7 +2357,7 @@ class Dashboard extends BaseController
                 $status = $isLate ? 'LATE_AND_MISSING_OUT' : 'MISSING_CHECK_OUT';
                 $tkh    = 0.0;
             }
-        } 
+        }
         // --- C. Clock-In Missing, Clock-Out Present ---
         elseif (!$clockIn && $clockOut) {
             if (in_array($subType, ['100010', 'LUPA_ABSEN_MASUK'], true)) {
@@ -2367,7 +2370,7 @@ class Dashboard extends BaseController
                 $status = 'MISSING_CHECK_IN';
                 $tkh    = 0.0;
             }
-        } 
+        }
         // --- D. Both Clock-In and Clock-Out Present ---
         else {
             $isLate     = ($clockIn > $lateThreshold);
@@ -2537,7 +2540,7 @@ class Dashboard extends BaseController
     {
         foreach ($rawTaps as $tap) {
             if (
-                $tap['updated_by'] !== null && 
+                $tap['updated_by'] !== null &&
                 !in_array((string)$tap['updated_by'], ['100000', '0', 'SYSTEM'], true)
             ) {
                 return true;
