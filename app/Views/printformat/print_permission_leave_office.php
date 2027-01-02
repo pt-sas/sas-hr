@@ -6,42 +6,42 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Formulir Ijin Keluar Kantor</title>
     <style>
-    body {
-        font-family: Arial, sans-serif;
-    }
+        body {
+            font-family: Arial, sans-serif;
+        }
 
-    .permission-form {
-        width: 20%;
-        margin: auto;
-    }
+        .permission-form {
+            width: 20%;
+            margin: auto;
+        }
 
-    .header {
-        text-align: center;
-        margin-bottom: 10px;
-    }
+        .header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
 
-    .pt {
-        font-style: italic;
-        font-weight: bold;
+        .pt {
+            font-style: italic;
+            font-weight: bold;
 
-    }
+        }
 
-    .jenis {
-        text-decoration: underline;
-    }
+        .jenis {
+            text-decoration: underline;
+        }
 
-    .content {
-        line-height: 1.6;
-    }
+        .content {
+            line-height: 1.6;
+        }
 
-    .footer {
-        text-align: center;
-        margin-top: 20px;
-    }
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+        }
 
-    .form-section {
-        margin-bottom: 20px;
-    }
+        .form-section {
+            margin-bottom: 20px;
+        }
     </style>
 </head>
 
@@ -49,7 +49,7 @@
 
     <div class="permission-form">
         <div class="header">
-            <p class="pt">pt.sahabat abadi sejahtera</p>
+            <p class="pt">pt.sahabat abadi sentosa</p>
             <h1 class="jenis">FORM IJIN KELUAR KANTOR</h1>
         </div>
 

@@ -543,7 +543,7 @@ class Memo extends BaseController
 
         // 1. Header: Company Name & Document No
         $pdf->setFont('helvetica', 'B', 11);
-        $pdf->Cell(120, 0, 'PT. SAHABAT ABADI SEJAHTERA', 0, 0, 'L');
+        $pdf->Cell(120, 0, 'PT. SAHABAT ABADI SENTOSA', 0, 0, 'L');
         $pdf->setFont('helvetica', '', 9.5);
         $pdf->Cell(70, 0, 'No Urut : ' . $list->documentno, 0, 1, 'R');
         $pdf->Ln(10);

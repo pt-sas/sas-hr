@@ -582,7 +582,7 @@ class Overtime extends BaseController
 
         $pdf->setPrintHeader(false);
         $pdf->AddPage();
-        $pdf->Cell(140, 0, 'pt. sahabat abadi sejahtera', 0, 0, 'L', false, '', 0, false);
+        $pdf->Cell(140, 0, 'pt. sahabat abadi sentosa', 0, 0, 'L', false, '', 0, false);
         $pdf->Cell(50, 0, 'No Form : ' . $list->documentno, 0, 1, 'L', false, '', 0, false);
         $pdf->setFont('helvetica', 'B', 20);
         $pdf->Cell(0, 25, 'SURAT PERINTAH LEMBUR', 0, 1, 'C');

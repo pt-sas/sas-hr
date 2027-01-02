@@ -41,7 +41,7 @@ class AppraisalPdfReport extends TCPDF
             <table width="100%" cellpadding="3" cellspacing="0" border="0" style="border-bottom: 1px solid #0f172a; font-family: helvetica, sans-serif; font-size: 7.5pt; color: #0f172a;">
                 <tr>
                     <td width="30%" align="left" style="vertical-align: middle;">
-                        <b>PT. SAHABAT ABADI SEJAHTERA</b>
+                        <b>PT. SAHABAT ABADI SENTOSA</b>
                     </td>
                     <td width="40%" align="center" style="vertical-align: middle;">
                         <b>' . esc($this->employeeName) . '</b> (' . esc($this->employeeNik) . ')
@@ -161,8 +161,8 @@ class AppraisalEvaluation extends BaseController
         // 1. Fetch active OPEN cycle (lazily auto-closes if expired)
         $activeCycle = $this->cycleService->getActiveCycle($currentDate);
 
-        $currentStage = ($activeCycle && method_exists($activeCycle, 'getCurrentStage')) 
-            ? $activeCycle->getCurrentStage($currentDate) 
+        $currentStage = ($activeCycle && method_exists($activeCycle, 'getCurrentStage'))
+            ? $activeCycle->getCurrentStage($currentDate)
             : 2;
 
         $userId = (int) ($this->session->get('sys_user_id') ?? 0);
@@ -173,16 +173,16 @@ class AppraisalEvaluation extends BaseController
         // 2. Count tasks per role (scoped strictly to current active cycle)
         if ($activeCycleId > 0) {
             $countEvaluator = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
-                                          ->where('snapshot_evaluator_id', $empId)
-                                          ->where('isactive', 'Y')
-                                          ->where('status', M_Appraisal::STATUS_PENILAIAN)
-                                          ->countAllResults();
+                ->where('snapshot_evaluator_id', $empId)
+                ->where('isactive', 'Y')
+                ->where('status', M_Appraisal::STATUS_PENILAIAN)
+                ->countAllResults();
 
             $countReviewer = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
-                                         ->where('snapshot_reviewer_id', $empId)
-                                         ->where('isactive', 'Y')
-                                         ->where('status', M_Appraisal::STATUS_REVIEW)
-                                         ->countAllResults();
+                ->where('snapshot_reviewer_id', $empId)
+                ->where('isactive', 'Y')
+                ->where('status', M_Appraisal::STATUS_REVIEW)
+                ->countAllResults();
         } else {
             $countEvaluator = 0;
             $countReviewer  = 0;
@@ -196,10 +196,10 @@ class AppraisalEvaluation extends BaseController
         $countEmp = 0;
         if (! empty($empIdsForAck) && $activeCycleId > 0 && ($isAdmin || $currentStage >= 4)) {
             $countEmp = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
-                                    ->whereIn('md_employee_id', $empIdsForAck)
-                                    ->where('isactive', 'Y')
-                                    ->where('status', M_Appraisal::STATUS_SUBMIT_REVIEW)
-                                    ->countAllResults();
+                ->whereIn('md_employee_id', $empIdsForAck)
+                ->where('isactive', 'Y')
+                ->where('status', M_Appraisal::STATUS_SUBMIT_REVIEW)
+                ->countAllResults();
         }
 
         // Count history (Completed-by-role appraisals scoped strictly to current active cycle)
@@ -237,9 +237,9 @@ class AppraisalEvaluation extends BaseController
         $hasEvaluatorAssignment = ! $isAdmin && $hasActive && $empId > 0 && (
             $countEvaluator > 0
             || $this->model->where('md_appraisal_cycle_id', $activeCycleId)
-                ->where('snapshot_evaluator_id', $empId)
-                ->where('isactive', 'Y')
-                ->countAllResults() > 0
+            ->where('snapshot_evaluator_id', $empId)
+            ->where('isactive', 'Y')
+            ->countAllResults() > 0
         );
         $canEvaluator   = ! $isAdmin && $hasActive && ($empLevel === 'MANAGER' || $hasEvaluatorAssignment);
         $canReviewer    = ! $isAdmin && $hasActive && (in_array($empLevel, ['GM', 'DIREKSI']) || $countReviewer > 0);
@@ -399,7 +399,7 @@ class AppraisalEvaluation extends BaseController
                             ->join('md_levelling l', 'l.md_levelling_id = e.md_levelling_id', 'left')
                             ->where('e.md_employee_id', $empId)
                             ->get()->getRow();
-                            
+
                         $empLevel = strtoupper($empRow->level_name ?? '');
 
                         $canEvaluator = in_array($empLevel, ['MANAGER', 'GM', 'DIREKSI']);
@@ -420,7 +420,7 @@ class AppraisalEvaluation extends BaseController
 
                     if ($roleTab === 'REVIEWER') {
                         $builder->where("{$table}.snapshot_reviewer_id", $empId)
-                                ->where("{$table}.status", M_Appraisal::STATUS_REVIEW);
+                            ->where("{$table}.status", M_Appraisal::STATUS_REVIEW);
                     } elseif ($roleTab === 'EMPLOYEE') {
                         $userId       = (int) ($this->access->getSessionUser() ?? $this->session->get('sys_user_id') ?? 0);
                         $delegatedIds = $this->getDelegatedEmployeesWithoutUser($userId);
@@ -450,14 +450,14 @@ class AppraisalEvaluation extends BaseController
                             }
                         } elseif ($activeCycleId > 0 && ($isAdmin || $activeCycleStage >= 4)) {
                             $builder->where("{$table}.md_appraisal_cycle_id", $activeCycleId)
-                                    ->where("{$table}.status", M_Appraisal::STATUS_SUBMIT_REVIEW);
+                                ->where("{$table}.status", M_Appraisal::STATUS_SUBMIT_REVIEW);
                         } else {
                             // Before READING phase (Stage < 4) or no active cycle: finalized history lives in HISTORY tab
                             $builder->where('1 = 0', null, false);
                         }
                     } elseif ($roleTab === 'EVALUATOR') {
                         $builder->where("{$table}.snapshot_evaluator_id", $empId)
-                                ->where("{$table}.status", M_Appraisal::STATUS_PENILAIAN);
+                            ->where("{$table}.status", M_Appraisal::STATUS_PENILAIAN);
                     }
                 }
 
@@ -536,7 +536,8 @@ class AppraisalEvaluation extends BaseController
                         $aid = (int) $item['md_appraisal_id'];
                         $st  = $item['status'] ?? '';
                         if ($st === M_Appraisal::STATUS_PENILAIAN) {
-                            if (! empty($respMap[$aid]['eval'])
+                            if (
+                                ! empty($respMap[$aid]['eval'])
                                 || trim((string) ($item['evaluator_comment'] ?? '')) !== ''
                                 || trim((string) ($item['development_plan'] ?? '')) !== ''
                                 || trim((string) ($item['pass_to'] ?? '')) !== ''
@@ -544,7 +545,8 @@ class AppraisalEvaluation extends BaseController
                                 $draftIds[$aid] = true;
                             }
                         } elseif ($st === M_Appraisal::STATUS_REVIEW) {
-                            if (! empty($respMap[$aid]['rev'])
+                            if (
+                                ! empty($respMap[$aid]['rev'])
                                 || trim((string) ($item['reviewer_comment'] ?? '')) !== ''
                             ) {
                                 $draftIds[$aid] = true;
@@ -631,7 +633,6 @@ class AppraisalEvaluation extends BaseController
                     'recordsFiltered' => $totalFiltered,
                     'data'            => $data,
                 ]);
-
             } catch (\Throwable $e) {
                 return $this->response->setJSON([
                     'draw'            => (int) ($this->request->getPost('draw') ?? 1),
@@ -760,10 +761,10 @@ class AppraisalEvaluation extends BaseController
         return $this->db->table('md_appraisal a')
             ->select(
                 'e.md_employee_id, e.nik as nik, e.fullname as name, '
-                . 'a.snapshot_branch_id as md_branch_id, b.name as branch_name, '
-                . 'a.snapshot_division_id as md_division_id, d.name as division_name, '
-                . 'a.snapshot_levelling_id as md_levelling_id, l.name as level_name, '
-                . 'a.snapshot_position_id as md_position_id, p.name as position_name'
+                    . 'a.snapshot_branch_id as md_branch_id, b.name as branch_name, '
+                    . 'a.snapshot_division_id as md_division_id, d.name as division_name, '
+                    . 'a.snapshot_levelling_id as md_levelling_id, l.name as level_name, '
+                    . 'a.snapshot_position_id as md_position_id, p.name as position_name'
             )
             ->join('md_employee e', 'e.md_employee_id = a.md_employee_id', 'left')
             ->join('md_branch b', 'b.md_branch_id = a.snapshot_branch_id', 'left')
@@ -821,8 +822,8 @@ class AppraisalEvaluation extends BaseController
 
         // 3. Load pre-seeded or existing responses
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
-                                       ->where('isactive', 'Y')
-                                       ->findAll();
+            ->where('isactive', 'Y')
+            ->findAll();
 
         $responsesByItemId = [];
         foreach ($responses as $resp) {
@@ -947,8 +948,8 @@ class AppraisalEvaluation extends BaseController
         $snapshot = AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
-                                       ->where('isactive', 'Y')
-                                       ->findAll();
+            ->where('isactive', 'Y')
+            ->findAll();
 
         $responsesByItemId = [];
         foreach ($responses as $resp) {
@@ -1060,8 +1061,8 @@ class AppraisalEvaluation extends BaseController
         $snapshot = AppraisalTemplateServices::resolveSchemaForAppraisal($appraisal);
 
         $responses = $this->modelDetail->where('md_appraisal_id', (int) $id)
-                                       ->where('isactive', 'Y')
-                                       ->findAll();
+            ->where('isactive', 'Y')
+            ->findAll();
         $responsesByItemId = [];
         foreach ($responses as $resp) {
             $responsesByItemId[(int) $resp->md_appraisal_template_item_id] = $resp;
@@ -1617,9 +1618,10 @@ class AppraisalEvaluation extends BaseController
      * GET /penilaian/attendanceSummary/(:num)
      * Call a wrapper function of attendance summary (submenu of 'Laporan Kehadiran (Rekap))
      */
-    public function attendanceSummary($id = null){
+    public function attendanceSummary($id = null)
+    {
         $formData = $this->getAppraisalFormData((int) $id);
-        if(!$formData){
+        if (!$formData) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Akses ditolak atau form penilaian tidak ditemukan.'
@@ -1630,7 +1632,7 @@ class AppraisalEvaluation extends BaseController
         $employee = $formData['employee'];
         $cycle = $formData['cycle'];
         $employeeId = (int) ($appraisal->md_employee_id ?? $employee['md_employee_id'] ?? 0);
-        
+
         $empPayload = [
             'fullname' => $employee['name'] ?? "-",
             'nik' => $employee['nik'] ?? "-",
@@ -1638,7 +1640,7 @@ class AppraisalEvaluation extends BaseController
             'division' => $employee['division_name'] ?? "-",
         ];
 
-        if(empty($cycle->attendance_start_date) || empty($cycle->attendance_end_date)){
+        if (empty($cycle->attendance_start_date) || empty($cycle->attendance_end_date)) {
             return $this->response->setJSON([
                 'success' => true,
                 'employee' => $empPayload,
@@ -1653,10 +1655,10 @@ class AppraisalEvaluation extends BaseController
         $empMatrix = $summary['matrix'][$employeeId] ?? [];
 
         $rows = [];
-        foreach ($summary['categories'] as $cat){
+        foreach ($summary['categories'] as $cat) {
             $values = [];
             $total = 0;
-            foreach ($summary['months'] as $m){
+            foreach ($summary['months'] as $m) {
                 $v = $empMatrix[$m['key']][$cat['key']] ?? 0;
                 $values[$m['key']] = $v;
                 $total += $v;
@@ -1976,7 +1978,6 @@ class AppraisalEvaluation extends BaseController
                 if ($actionType === 'submit') {
                     $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan, $passTo);
                 }
-
             } elseif ($userMode === 'REVIEWER') {
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
                 $developmentPlan  = isset($post['development_plan']) ? trim($post['development_plan']) : $appraisal->development_plan;
@@ -1997,7 +1998,6 @@ class AppraisalEvaluation extends BaseController
                 if ($actionType === 'submit') {
                     $this->workflowService->reviewByReviewer($appraisalId, $userId, $reviewerComment);
                 }
-
             } elseif ($userMode === 'EMPLOYEE') {
                 $employeeComment = isset($post['employee_comment']) ? trim($post['employee_comment']) : $appraisal->employee_comment;
                 if ($actionType === 'submit') {
@@ -2061,7 +2061,6 @@ class AppraisalEvaluation extends BaseController
                 $msg = ($userMode === 'EMPLOYEE') ? 'Form tersimpan. Centang konfirmasi untuk menyelesaikan tahap pembacaan.' : 'Data penilaian berhasil disimpan.';
             }
             return $this->response->setJSON(message('success', true, $msg));
-
         } catch (\Throwable $e) {
             $db->transRollback();
             return $this->response->setJSON(message('error', false, $e->getMessage()));

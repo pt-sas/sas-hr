@@ -47,7 +47,7 @@ class PromoDemo extends BaseController
             $table = $this->model->table;
             $select = $this->model->getSelect();
             $join = $this->model->getJoin();
-            
+
             $order = [
                 '', // Hide column
                 '', // Number column
@@ -139,110 +139,110 @@ class PromoDemo extends BaseController
         }
     }
 
-public function create()
-{
-    $mEmployee = new M_Employee($this->request);
+    public function create()
+    {
+        $mEmployee = new M_Employee($this->request);
 
-    if ($this->request->getMethod(true) === 'POST') {
-        $mRule = new M_Rule($this->request);
+        if ($this->request->getMethod(true) === 'POST') {
+            $mRule = new M_Rule($this->request);
 
-        $listNeccessary = [
-            $this->model->Pengajuan_Mutasi => 'MT',
-            $this->model->Pengajuan_Rotasi => 'MT',
-            $this->model->Pengajuan_Promosi => 'PR',
-            $this->model->Pengajuan_Demosi => 'DM'
-        ];
+            $listNeccessary = [
+                $this->model->Pengajuan_Mutasi => 'MT',
+                $this->model->Pengajuan_Rotasi => 'MT',
+                $this->model->Pengajuan_Promosi => 'PR',
+                $this->model->Pengajuan_Demosi => 'DM'
+            ];
 
-        $post = $this->request->getVar();
+            $post = $this->request->getVar();
 
-        try {
-            if (!$this->validation->run($post, 'promo_demo')) {
-                $response = $this->field->errorValidation($this->model->table, $post);
-            } else {
-
-                $employee = $mEmployee->find($post['md_employee_id']);
-                
-                if (!$employee) {
-                    $response = message('success', false, 'Data karyawan tidak ditemukan');
+            try {
+                if (!$this->validation->run($post, 'promo_demo')) {
+                    $response = $this->field->errorValidation($this->model->table, $post);
                 } else {
-                    $currentLevellingId = $employee->md_levelling_id;
-                    $newLevellingId = $post['levelling_to'];
-                    $submissionType = $post['submissiontype'];
 
-                    if ($newLevellingId === $currentLevellingId) {
-                        $response = message('success', false, 'Level tujuan tidak boleh sama dengan level sekarang.');
-                    } else if ($submissionType == $this->model->Pengajuan_Promosi && $newLevellingId > $currentLevellingId) {
-                        $response = message('success', false, 'Untuk promosi, jabatan baru harus lebih tinggi dari jabatan saat ini');
-                    } else if ($submissionType == $this->model->Pengajuan_Demosi && $newLevellingId < $currentLevellingId) {
-                        $response = message('success', false, 'Untuk demosi, jabatan baru harus lebih rendah dari jabatan saat ini');
+                    $employee = $mEmployee->find($post['md_employee_id']);
+
+                    if (!$employee) {
+                        $response = message('success', false, 'Data karyawan tidak ditemukan');
                     } else {
-                        // TODO : Get Reopen Status
-                        $reopen = false;
-                        $ID = $post['id'] ?? null;
-                        if ($ID) {
-                            $trxReopen = $this->model->find($ID);
+                        $currentLevellingId = $employee->md_levelling_id;
+                        $newLevellingId = $post['levelling_to'];
+                        $submissionType = $post['submissiontype'];
 
-                            if ($trxReopen && $trxReopen->isreopen == "Y")
-                                $reopen = true;
-                        }
-
-                        $post['necessary'] = $listNeccessary[$post['submissiontype']];
-                        $date = date('Y-m-d', strtotime($post['date']));
-                        $nik = $post['nik'];
-                        $submissionDate = $post['submissiondate'];
-                        $subDate = date('Y-m-d', strtotime($submissionDate));
-
-                        $mYear = new M_Year($this->request);
-                        // TODO : Checking Period
-                        $period = $mYear->getPeriodStatus($date, $post['submissiontype'])->getRow();
-
-                        if (empty($period)) {
-                            $response = message('success', false, "Periode belum dibuat");
-                        } else if ($period->period_status == $this->PERIOD_CLOSED) {
-                            $response = message('success', false, "Periode {$period->name} ditutup");
+                        if ($newLevellingId === $currentLevellingId) {
+                            $response = message('success', false, 'Level tujuan tidak boleh sama dengan level sekarang.');
+                        } else if ($submissionType == $this->model->Pengajuan_Promosi && $newLevellingId > $currentLevellingId) {
+                            $response = message('success', false, 'Untuk promosi, jabatan baru harus lebih tinggi dari jabatan saat ini');
+                        } else if ($submissionType == $this->model->Pengajuan_Demosi && $newLevellingId < $currentLevellingId) {
+                            $response = message('success', false, 'Untuk demosi, jabatan baru harus lebih rendah dari jabatan saat ini');
                         } else {
-                            $rule = $mRule->where([
-                                'name'      => 'Perbantuan',
-                                'isactive'  => 'Y'
-                            ])->first();
+                            // TODO : Get Reopen Status
+                            $reopen = false;
+                            $ID = $post['id'] ?? null;
+                            if ($ID) {
+                                $trxReopen = $this->model->find($ID);
 
-                            $minDays = $rule && !empty($rule->min) ? $rule->min : 0;
+                                if ($trxReopen && $trxReopen->isreopen == "Y")
+                                    $reopen = true;
+                            }
 
-                            $minDate = date('Y-m-d', strtotime($subDate . "+ {$minDays} days"));
+                            $post['necessary'] = $listNeccessary[$post['submissiontype']];
+                            $date = date('Y-m-d', strtotime($post['date']));
+                            $nik = $post['nik'];
+                            $submissionDate = $post['submissiondate'];
+                            $subDate = date('Y-m-d', strtotime($submissionDate));
 
-                            //TODO : Get submission
-                            $whereClause = "trx_employee_allocation.nik = '{$nik}'";
-                            $whereClause .= " AND trx_employee_allocation.date = '{$date}'";
-                            $whereClause .= " AND trx_employee_allocation.docstatus IN ('{$this->DOCSTATUS_Completed}','{$this->DOCSTATUS_Inprogress}')";
-                            $trx = $this->model->where($whereClause)->first();
+                            $mYear = new M_Year($this->request);
+                            // TODO : Checking Period
+                            $period = $mYear->getPeriodStatus($date, $post['submissiontype'])->getRow();
 
-                            if ($minDate > $date && !$reopen) {
-                                $response = message('success', false, "Tidak bisa mengajukan mutasi, minimal pengajuan {$minDays} hari sebelum tanggal mutasi");
-                            } else if ($trx) {
-                                $response = message('success', false, 'Tidak bisa mengajukan pada rentang tanggal, karena sudah ada pengajuan lain');
+                            if (empty($period)) {
+                                $response = message('success', false, "Periode belum dibuat");
+                            } else if ($period->period_status == $this->PERIOD_CLOSED) {
+                                $response = message('success', false, "Periode {$period->name} ditutup");
                             } else {
-                                $this->entity->fill($post);
+                                $rule = $mRule->where([
+                                    'name'      => 'Perbantuan',
+                                    'isactive'  => 'Y'
+                                ])->first();
 
-                                if ($this->isNew()) {
-                                    $this->entity->setDocStatus($this->DOCSTATUS_Drafted);
+                                $minDays = $rule && !empty($rule->min) ? $rule->min : 0;
 
-                                    $docNo = $this->model->getInvNumber("submissiontype", $post['submissiontype'], $post);
-                                    $this->entity->setDocumentNo($docNo);
+                                $minDate = date('Y-m-d', strtotime($subDate . "+ {$minDays} days"));
+
+                                //TODO : Get submission
+                                $whereClause = "trx_employee_allocation.nik = '{$nik}'";
+                                $whereClause .= " AND trx_employee_allocation.date = '{$date}'";
+                                $whereClause .= " AND trx_employee_allocation.docstatus IN ('{$this->DOCSTATUS_Completed}','{$this->DOCSTATUS_Inprogress}')";
+                                $trx = $this->model->where($whereClause)->first();
+
+                                if ($minDate > $date && !$reopen) {
+                                    $response = message('success', false, "Tidak bisa mengajukan mutasi, minimal pengajuan {$minDays} hari sebelum tanggal mutasi");
+                                } else if ($trx) {
+                                    $response = message('success', false, 'Tidak bisa mengajukan pada rentang tanggal, karena sudah ada pengajuan lain');
+                                } else {
+                                    $this->entity->fill($post);
+
+                                    if ($this->isNew()) {
+                                        $this->entity->setDocStatus($this->DOCSTATUS_Drafted);
+
+                                        $docNo = $this->model->getInvNumber("submissiontype", $post['submissiontype'], $post);
+                                        $this->entity->setDocumentNo($docNo);
+                                    }
+
+                                    $response = $this->save();
                                 }
-
-                                $response = $this->save();
                             }
                         }
                     }
                 }
+            } catch (\Exception $e) {
+                $response = message('error', false, $e->getMessage());
             }
-        } catch (\Exception $e) {
-            $response = message('error', false, $e->getMessage());
-        }
 
-        return $this->response->setJSON($response);
+            return $this->response->setJSON($response);
+        }
     }
-}
 
     public function show($id)
     {
@@ -286,7 +286,7 @@ public function create()
                     'header'    => $this->field->store($fieldHeader)
                 ];
 
-            logMessage('debug Result being sent: ' . print_r($result, true));
+                logMessage('debug Result being sent: ' . print_r($result, true));
 
                 $response = message('success', true, $result);
             } catch (\Exception $e) {
@@ -329,31 +329,31 @@ public function create()
                 if (!empty($_DocAction)) {
                     // TODO : Checking Period
                     $period = $mYear->getPeriodStatus($row->date, $row->submissiontype)->getRow();
-        
-                if (empty($period)) {
-                    $response = message('error', true, "Periode belum dibuat");
-                } else if ($period->period_status == $this->PERIOD_CLOSED) {
-                    $response = message('error', true, "Periode {$period->name} ditutup");
-                } else if ($_DocAction === $row->getDocStatus()) {
-                    $response = message('error', true, 'Silahkan refresh terlebih dahulu');
-                } else if ($_DocAction === $this->DOCSTATUS_Completed) {
-                    $this->message = $cWfs->setScenario($this->entity, $this->model, $this->modelDetail, $_ID, $_DocAction, $menu, $this->session);
-                    $response = message('success', true, true);
-                } else if ($_DocAction === $this->DOCSTATUS_Voided) {
-                    $this->entity->setDocStatus($this->DOCSTATUS_Voided);
-                    $response = $this->save();
-                } else {
-                    $this->entity->setDocStatus($_DocAction);
-                    $response = $this->save();
-                }
-            } else {
-                $response = message('error', true, 'Silahkan pilih tindakan terlebih dahulu.');
-            }
-        } catch (\Exception $e) {
-            $response = message('error', false, $e->getMessage());
-        }
 
-        return $this->response->setJSON($response);
+                    if (empty($period)) {
+                        $response = message('error', true, "Periode belum dibuat");
+                    } else if ($period->period_status == $this->PERIOD_CLOSED) {
+                        $response = message('error', true, "Periode {$period->name} ditutup");
+                    } else if ($_DocAction === $row->getDocStatus()) {
+                        $response = message('error', true, 'Silahkan refresh terlebih dahulu');
+                    } else if ($_DocAction === $this->DOCSTATUS_Completed) {
+                        $this->message = $cWfs->setScenario($this->entity, $this->model, $this->modelDetail, $_ID, $_DocAction, $menu, $this->session);
+                        $response = message('success', true, true);
+                    } else if ($_DocAction === $this->DOCSTATUS_Voided) {
+                        $this->entity->setDocStatus($this->DOCSTATUS_Voided);
+                        $response = $this->save();
+                    } else {
+                        $this->entity->setDocStatus($_DocAction);
+                        $response = $this->save();
+                    }
+                } else {
+                    $response = message('error', true, 'Silahkan pilih tindakan terlebih dahulu.');
+                }
+            } catch (\Exception $e) {
+                $response = message('error', false, $e->getMessage());
+            }
+
+            return $this->response->setJSON($response);
         }
     }
 
@@ -375,7 +375,7 @@ public function create()
 
         $pdf->setPrintHeader(false);
         $pdf->AddPage();
-        $pdf->Cell(140, 0, 'pt. sahabat abadi sejahtera', 0, 0, 'L', false, '', 0, false);
+        $pdf->Cell(140, 0, 'pt. sahabat abadi sentosa', 0, 0, 'L', false, '', 0, false);
         $pdf->Cell(50, 0, 'No Form : ' . $list->documentno, 0, 1, 'L', false, '', 0, false);
         $pdf->setFont('helvetica', 'B', 20);
         $pdf->Cell(0, 25, 'FORM TUGAS KANTOR', 0, 1, 'C');

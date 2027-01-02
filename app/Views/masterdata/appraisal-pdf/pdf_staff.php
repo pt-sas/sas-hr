@@ -1,4 +1,5 @@
 <?php
+
 /**
  * View template for Staff / Non-Operator Performance Appraisal PDF Report
  * Rendered and converted via TCPDF, adhering uniformly to standard corporate styling
@@ -47,17 +48,38 @@ $itemsKompetensiTambahan = [];
 ?>
 
 <style>
-    table { border-collapse: collapse; font-family: helvetica, sans-serif; font-size: 8pt; color: #1e293b; }
-    .sec-title { background-color: #e2e8f0; font-weight: bold; font-size: 8.5pt; color: #0f172a; }
-    .lbl-cell { background-color: #f8fafc; font-weight: bold; color: #334155; }
-    .eval-box { background-color: #ffffff; border: 0.5px solid #cbd5e1; padding: 5px; }
+    table {
+        border-collapse: collapse;
+        font-family: helvetica, sans-serif;
+        font-size: 8pt;
+        color: #1e293b;
+    }
+
+    .sec-title {
+        background-color: #e2e8f0;
+        font-weight: bold;
+        font-size: 8.5pt;
+        color: #0f172a;
+    }
+
+    .lbl-cell {
+        background-color: #f8fafc;
+        font-weight: bold;
+        color: #334155;
+    }
+
+    .eval-box {
+        background-color: #ffffff;
+        border: 0.5px solid #cbd5e1;
+        padding: 5px;
+    }
 </style>
 
 <!-- HEADER -->
 <table width="100%" cellpadding="3" cellspacing="0" border="0" style="border-bottom: 1.5px solid #0f172a;">
     <tr>
         <td width="26%" style="font-size: 7pt; font-weight: bold; color: #0f172a; vertical-align: middle;">
-            PT. SAHABAT ABADI SEJAHTERA
+            PT. SAHABAT ABADI SENTOSA
         </td>
         <td width="48%" align="center" style="font-size: 9pt; font-weight: bold; color: #0f172a; vertical-align: middle;">
             FORM EVALUASI KINERJA KARYAWAN<br>
@@ -134,9 +156,9 @@ $itemsKompetensiTambahan = [];
     </thead>
     <tbody>
 
-    <?php if (!empty($allScoreItems)): ?>
-        <?php foreach ($allScoreItems as $cIdx => $item): ?>
-            <?php
+        <?php if (!empty($allScoreItems)): ?>
+            <?php foreach ($allScoreItems as $cIdx => $item): ?>
+                <?php
                 $itemId      = (int) ($item['id'] ?? 0);
                 $compTitle   = !empty($item['kompetensi']) ? $item['kompetensi'] : ('Kompetensi ' . ($cIdx + 1));
                 $actions     = appraisal_parse_actions($item['indikator'] ?? null);
@@ -193,46 +215,46 @@ $itemsKompetensiTambahan = [];
                 }
 
                 $avgScore = $totalActions > 0 ? ($actionSum / $totalActions) : 3.00;
-            ?>
+                ?>
 
-            <?php if ($hasKeyActions): ?>
-                <?php foreach ($actions as $aIdx => $actionText): ?>
-                    <?php
+                <?php if ($hasKeyActions): ?>
+                    <?php foreach ($actions as $aIdx => $actionText): ?>
+                        <?php
                         $letter = chr(97 + $aIdx);
                         $hasPrefix = preg_match('/^[a-z0-9][\.\)]\s*/i', $actionText);
                         $actionLabel = $hasPrefix ? esc($actionText) : ($letter . '. ' . esc($actionText));
-                    ?>
+                        ?>
+                        <tr nobr="true">
+                            <?php if ($aIdx === 0): ?>
+                                <td width="5%" rowspan="<?= $totalActions ?>" align="center"><?= ($cIdx + 1) ?></td>
+                                <td width="23%" rowspan="<?= $totalActions ?>"><b><?= esc($compTitle) ?></b></td>
+                            <?php endif; ?>
+                            <td width="48%"><?= $actionLabel ?></td>
+                            <td width="10%" align="center"><?= number_format($actionScoresList[$aIdx], 2) ?></td>
+                            <?php if ($aIdx === 0): ?>
+                                <td width="14%" rowspan="<?= $totalActions ?>" align="center" style="font-weight: bold; background-color: #f8fafc;">
+                                    <?= number_format($avgScore, 2) ?>
+                                </td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
                     <tr nobr="true">
-                        <?php if ($aIdx === 0): ?>
-                            <td width="5%" rowspan="<?= $totalActions ?>" align="center"><?= ($cIdx + 1) ?></td>
-                            <td width="23%" rowspan="<?= $totalActions ?>"><b><?= esc($compTitle) ?></b></td>
-                        <?php endif; ?>
-                        <td width="48%"><?= $actionLabel ?></td>
-                        <td width="10%" align="center"><?= number_format($actionScoresList[$aIdx], 2) ?></td>
-                        <?php if ($aIdx === 0): ?>
-                            <td width="14%" rowspan="<?= $totalActions ?>" align="center" style="font-weight: bold; background-color: #f8fafc;">
-                                <?= number_format($avgScore, 2) ?>
-                            </td>
-                        <?php endif; ?>
+                        <td width="5%" align="center"><?= ($cIdx + 1) ?></td>
+                        <td width="23%"><b><?= esc($compTitle) ?></b></td>
+                        <td width="48%">Indikator umum</td>
+                        <td width="10%" align="center"><?= number_format($actionScoresList[0], 2) ?></td>
+                        <td width="14%" align="center" style="font-weight: bold; background-color: #f8fafc;">
+                            <?= number_format($avgScore, 2) ?>
+                        </td>
                     </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <tr nobr="true">
-                    <td width="5%" align="center"><?= ($cIdx + 1) ?></td>
-                    <td width="23%"><b><?= esc($compTitle) ?></b></td>
-                    <td width="48%">Indikator umum</td>
-                    <td width="10%" align="center"><?= number_format($actionScoresList[0], 2) ?></td>
-                    <td width="14%" align="center" style="font-weight: bold; background-color: #f8fafc;">
-                        <?= number_format($avgScore, 2) ?>
-                    </td>
-                </tr>
-            <?php endif; ?>
-        <?php endforeach; ?>
-    <?php else: ?>
-        <tr nobr="true">
-            <td colspan="5" align="center" style="color: #64748b;">Tidak ada data kompetensi performa.</td>
-        </tr>
-    <?php endif; ?>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        <?php else: ?>
+            <tr nobr="true">
+                <td colspan="5" align="center" style="color: #64748b;">Tidak ada data kompetensi performa.</td>
+            </tr>
+        <?php endif; ?>
     </tbody>
 </table>
 <br><br>
@@ -252,9 +274,9 @@ $itemsKompetensiTambahan = [];
     </thead>
     <tbody>
 
-    <?php if (!empty($allBooleanItems)): ?>
-        <?php foreach ($allBooleanItems as $bIdx => $bItem): ?>
-            <?php
+        <?php if (!empty($allBooleanItems)): ?>
+            <?php foreach ($allBooleanItems as $bIdx => $bItem): ?>
+                <?php
                 $bItemId      = (int) ($bItem['id'] ?? 0);
                 $bTitle       = !empty($bItem['kompetensi']) ? $bItem['kompetensi'] : ('Kompetensi ' . ($bIdx + 1));
                 $bKeyActions  = appraisal_parse_actions($bItem['indikator'] ?? null);
@@ -265,46 +287,46 @@ $itemsKompetensiTambahan = [];
                 $booleanValue   = $activePayload['boolean_value'] ?? null;
 
                 $totalActions = !empty($bKeyActions) ? count($bKeyActions) : 1;
-            ?>
+                ?>
 
-            <?php if (!empty($bKeyActions)): ?>
-                <?php foreach ($bKeyActions as $kIdx => $ka): ?>
-                    <?php
+                <?php if (!empty($bKeyActions)): ?>
+                    <?php foreach ($bKeyActions as $kIdx => $ka): ?>
+                        <?php
                         $isActionChecked = is_array($checkedActions) && appraisal_parse_checked((int) $kIdx, $checkedActions);
 
                         if ($isActionChecked) {
                             $itemsKompetensiTambahan[] = $cleanActionText($ka);
                         }
-                    ?>
-                    <tr nobr="true">
-                        <?php if ($kIdx === 0): ?>
-                            <td width="5%" rowspan="<?= $totalActions ?>" align="center"><?= ($bIdx + 1) ?></td>
-                            <td width="27%" rowspan="<?= $totalActions ?>"><b><?= esc($bTitle) ?></b></td>
-                        <?php endif; ?>
-                        <td width="50%"><?= chr(97 + $kIdx) ?>. <?= esc($ka) ?></td>
-                        <td width="18%" align="center"><b><?= ($isActionChecked ? '[X]' : '[ &nbsp; ]') ?></b></td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <?php
+                        ?>
+                        <tr nobr="true">
+                            <?php if ($kIdx === 0): ?>
+                                <td width="5%" rowspan="<?= $totalActions ?>" align="center"><?= ($bIdx + 1) ?></td>
+                                <td width="27%" rowspan="<?= $totalActions ?>"><b><?= esc($bTitle) ?></b></td>
+                            <?php endif; ?>
+                            <td width="50%"><?= chr(97 + $kIdx) ?>. <?= esc($ka) ?></td>
+                            <td width="18%" align="center"><b><?= ($isActionChecked ? '[X]' : '[ &nbsp; ]') ?></b></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <?php
                     $isProven = in_array(strtoupper((string) ($booleanValue ?? '')), ['Y', '1', 'TRUE'], true);
                     if ($isProven) {
                         $itemsKompetensiTambahan[] = $cleanActionText($bTitle);
                     }
-                ?>
-                <tr nobr="true">
-                    <td width="5%" align="center"><?= ($bIdx + 1) ?></td>
-                    <td width="27%"><b><?= esc($bTitle) ?></b></td>
-                    <td width="50%">Indikator umum</td>
-                    <td width="18%" align="center"><b><?= ($isProven ? '[X]' : '[ &nbsp; ]') ?></b></td>
-                </tr>
-            <?php endif; ?>
-        <?php endforeach; ?>
-    <?php else: ?>
-        <tr nobr="true">
-            <td colspan="4" align="center" style="color: #64748b;">Tidak ada data kompetensi tambahan.</td>
-        </tr>
-    <?php endif; ?>
+                    ?>
+                    <tr nobr="true">
+                        <td width="5%" align="center"><?= ($bIdx + 1) ?></td>
+                        <td width="27%"><b><?= esc($bTitle) ?></b></td>
+                        <td width="50%">Indikator umum</td>
+                        <td width="18%" align="center"><b><?= ($isProven ? '[X]' : '[ &nbsp; ]') ?></b></td>
+                    </tr>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        <?php else: ?>
+            <tr nobr="true">
+                <td colspan="4" align="center" style="color: #64748b;">Tidak ada data kompetensi tambahan.</td>
+            </tr>
+        <?php endif; ?>
     </tbody>
 </table>
 <br><br>
@@ -390,7 +412,8 @@ $itemsKompetensiTambahan = [];
             <td style="line-height: 1.5;">
                 <table width="100%" cellpadding="1" cellspacing="0" border="0">
                     <tr>
-                        <td width="3%" style="vertical-align: top;"><b>1.</b></td><td width="97%" style="vertical-align: top;"><b>Apakah kompetensi yang paling menonjol dan sudah baik dari karyawan yang bersangkutan?</b><br><span style="color: #334155;"><?= !empty($appraisal->evaluator_comment) ? nl2br(esc(trim($appraisal->evaluator_comment))) : '<span style="color: #94a3b8; font-style: italic;">Tidak ada catatan khusus</span>' ?></span></td>
+                        <td width="3%" style="vertical-align: top;"><b>1.</b></td>
+                        <td width="97%" style="vertical-align: top;"><b>Apakah kompetensi yang paling menonjol dan sudah baik dari karyawan yang bersangkutan?</b><br><span style="color: #334155;"><?= !empty($appraisal->evaluator_comment) ? nl2br(esc(trim($appraisal->evaluator_comment))) : '<span style="color: #94a3b8; font-style: italic;">Tidak ada catatan khusus</span>' ?></span></td>
                     </tr>
                 </table>
             </td>
@@ -399,7 +422,8 @@ $itemsKompetensiTambahan = [];
             <td style="line-height: 1.5;">
                 <table width="100%" cellpadding="1" cellspacing="0" border="0">
                     <tr>
-                        <td width="3%" style="vertical-align: top;"><b>2.</b></td><td width="97%" style="vertical-align: top;"><b>Apakah kompetensi yang masih perlu ditingkatkan dari karyawan yang bersangkutan?</b><br><span style="color: #334155;"><?= !empty($appraisal->development_plan) ? nl2br(esc(trim($appraisal->development_plan))) : '<span style="color: #94a3b8; font-style: italic;">Tidak ada catatan khusus</span>' ?></span></td>
+                        <td width="3%" style="vertical-align: top;"><b>2.</b></td>
+                        <td width="97%" style="vertical-align: top;"><b>Apakah kompetensi yang masih perlu ditingkatkan dari karyawan yang bersangkutan?</b><br><span style="color: #334155;"><?= !empty($appraisal->development_plan) ? nl2br(esc(trim($appraisal->development_plan))) : '<span style="color: #94a3b8; font-style: italic;">Tidak ada catatan khusus</span>' ?></span></td>
                     </tr>
                 </table>
             </td>
@@ -408,25 +432,26 @@ $itemsKompetensiTambahan = [];
             <td style="line-height: 1.5;">
                 <table width="100%" cellpadding="1" cellspacing="0" border="0">
                     <tr>
-                        <td width="3%" style="vertical-align: top;"><b>3.</b></td><td width="97%" style="vertical-align: top;"><b>Catatan untuk Diteruskan</b><br><span style="color: #334155;"><?= !empty($appraisal->pass_to) ? nl2br(esc(trim($appraisal->pass_to))) : '<span style="color: #94a3b8; font-style: italic;">Tidak ada catatan khusus</span>' ?></span></td>
+                        <td width="3%" style="vertical-align: top;"><b>3.</b></td>
+                        <td width="97%" style="vertical-align: top;"><b>Catatan untuk Diteruskan</b><br><span style="color: #334155;"><?= !empty($appraisal->pass_to) ? nl2br(esc(trim($appraisal->pass_to))) : '<span style="color: #94a3b8; font-style: italic;">Tidak ada catatan khusus</span>' ?></span></td>
                     </tr>
                 </table>
             </td>
         </tr>
         <?php if (!empty($appraisal->employee_comment)): ?>
-        <tr nobr="true">
-            <td style="line-height: 1.5;">
-                <table width="100%" cellpadding="1" cellspacing="0" border="0">
-                    <tr>
-                        <td colspan="2" style="vertical-align: top;"><b>Tanggapan / Catatan Karyawan:</b></td>
-                    </tr>
-                    <tr>
-                        <td width="3%" style="vertical-align: top;">&nbsp;</td>
-                        <td width="97%" style="vertical-align: top; color: #334155;"><?= nl2br(esc(trim($appraisal->employee_comment))) ?></td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
+            <tr nobr="true">
+                <td style="line-height: 1.5;">
+                    <table width="100%" cellpadding="1" cellspacing="0" border="0">
+                        <tr>
+                            <td colspan="2" style="vertical-align: top;"><b>Tanggapan / Catatan Karyawan:</b></td>
+                        </tr>
+                        <tr>
+                            <td width="3%" style="vertical-align: top;">&nbsp;</td>
+                            <td width="97%" style="vertical-align: top; color: #334155;"><?= nl2br(esc(trim($appraisal->employee_comment))) ?></td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
         <?php endif; ?>
     </tbody>
 </table>
