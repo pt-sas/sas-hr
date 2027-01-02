@@ -456,7 +456,7 @@ class Employee extends BaseController
             $response = [];
 
             try {
-                $status = [$this->Status_OUTSOURCING, $this->Status_FREELANCE, $this->Status_MAGANG, $this->Status_PENSIUN, $this->Status_RESIGN];
+                $status = [$this->Status_OUTSOURCING, $this->Status_FREELANCE, $this->Status_MAGANG, $this->Status_PENSIUN, $this->Status_RESIGN, $this->Status_NONAKTIF];
 
                 if (!empty($post["name"]) && $post['name'] === "AccessAll") {
                     $status = array_diff($status, [$this->Status_RESIGN]);

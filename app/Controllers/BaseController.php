@@ -109,6 +109,8 @@ class BaseController extends Controller
 	protected $Status_MAGANG = 100007;
 	/** Status KONTRAK */
 	protected $Status_KONTRAK = 100008;
+	/** Status NON-AKTIF */
+	protected $Status_NONAKTIF = 100009;
 	/** Tipe Pengajuan Satu Hari */
 	protected $Form_Satu_Hari = [100001, 100002, 100003, 100004, 100005, 100007, 100008];
 	/** Tipe Pengajuan Setengah Hari */
