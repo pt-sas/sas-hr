@@ -13,7 +13,7 @@
                 <div class="col-md-6">
                     <div class="form-group">
                         <label for="nik">NIK <span class="required">*</span></label>
-                        <input type="text" class="form-control number" id="nik" name="nik" edit-readonly="nik"
+                        <input type="text" class="form-control" id="nik" name="nik" edit-readonly="nik"
                             <?= $readonly ?>>
                         <small class="form-text text-danger" id="error_nik"></small>
                     </div>
@@ -103,11 +103,11 @@
             <div class="form-check">
                 <label>Jenis Kelamin <span class="required">*</span></label><br />
                 <?php foreach ($ref_list as $row) : ?>
-                <label class="form-radio-label">
-                    <input class="form-radio-input" type="radio" name="gender" value="<?= $row->value ?>"
-                        <?= $disabled ?>>
-                    <span class="form-radio-sign"><?= $row->name ?></span>
-                </label>
+                    <label class="form-radio-label">
+                        <input class="form-radio-input" type="radio" name="gender" value="<?= $row->value ?>"
+                            <?= $disabled ?>>
+                        <span class="form-radio-sign"><?= $row->name ?></span>
+                    </label>
                 <?php endforeach; ?>
                 <small class="form-text text-danger" id="error_gender"></small>
             </div>
@@ -186,7 +186,7 @@
                     <select class="form-control multiple-select" id="md_branch_id" name="md_branch_id"
                         multiple="multiple" style="width: 100%;" <?= $disabled ?>>
                         <?php foreach ($branch as $row) : ?>
-                        <option value="<?= $row->getBranchId(); ?>"><?= $row->getName(); ?></option>
+                            <option value="<?= $row->getBranchId(); ?>"><?= $row->getName(); ?></option>
                         <?php endforeach; ?>
                     </select>
                     <small class="form-text text-danger" id="error_md_branch_id"></small>
@@ -200,7 +200,7 @@
                     <select class="form-control multiple-select" id="md_division_id" name="md_division_id"
                         multiple="multiple" style="width: 100%;" <?= $disabled ?>>
                         <?php foreach ($division as $row) : ?>
-                        <option value="<?= $row->getDivisionId(); ?>"><?= $row->getName(); ?></option>
+                            <option value="<?= $row->getDivisionId(); ?>"><?= $row->getName(); ?></option>
                         <?php endforeach; ?>
                     </select>
                     <small class="form-text text-danger" id="error_md_division_id"></small>
@@ -274,6 +274,20 @@
                     <option value="">Select Status</option>
                 </select>
                 <small class="form-text text-danger" id="error_md_status_id"></small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="form-group">
+                <label for="sas_registerdate">Tanggal Bergabung di SAS</label>
+                <div class="input-group">
+                    <input type="text" class="form-control datepicker" id="sas_registerdate" name="sas_registerdate"
+                        readonly>
+                    <div class="input-group-append">
+                        <span class="input-group-text">
+                            <i class="fa fa-calendar"></i>
+                        </span>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -428,7 +442,7 @@
                 <label for="ptkp_status">Status PTKP </label>
                 <select class="form-control select2" id="ptkp_status" name="ptkp_status" <?= $disabled ?>>
                     <?php foreach ($ptkp_list as $row) : ?>
-                    <option value="<?= $row->value ?>"><?= $row->name ?></option>
+                        <option value="<?= $row->value ?>"><?= $row->name ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>

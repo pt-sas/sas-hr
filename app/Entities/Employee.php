@@ -44,6 +44,7 @@ class Employee extends Entity
 	protected $superior_id;
 	protected $marital_status;
 	protected $registerdate;
+	protected $sas_registerdate;
 	protected $childnumber;
 	protected $nos;
 	protected $card_id;
@@ -457,6 +458,19 @@ class Employee extends Entity
 			$this->attributes['registerdate'] = null;
 		else
 			$this->attributes['registerdate'] = $registerdate;
+	}
+
+	public function getSASRegisterDate()
+	{
+		return $this->attributes['sas_registerdate'];
+	}
+
+	public function setSASRegisterDate($sas_registerdate)
+	{
+		if (empty($sas_registerdate))
+			$this->attributes['sas_registerdate'] = null;
+		else
+			$this->attributes['sas_registerdate'] = $sas_registerdate;
 	}
 
 	public function getChildNumber()

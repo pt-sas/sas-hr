@@ -11,6 +11,7 @@ class M_Attendance extends Model
     protected $primaryKey           = 'trx_attendance_id';
     protected $allowedFields        = [
         'nik',
+        'nik_employee',
         'checktime',
         'status',
         'verify',

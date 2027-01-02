@@ -20,6 +20,7 @@ class IclockApi extends ResourceController
     protected $request;
     protected $model;
     protected $helpers = ['action_helper', 'url', 'date_helper'];
+    protected $prefix = 'EL';
 
     public function __construct()
     {
@@ -68,6 +69,7 @@ STR;
                     $row['created_by'] = 100000;
                     $row['updated_by'] = 100000;
                     $row['nik'] = $req[0];
+                    $row['nik_employee'] = $this->prefix . $req[0];
                     $row['checktime'] = $req[1];
                     $row['status'] = $req[2];
                     $row['verify'] = $req[3];
@@ -231,6 +233,7 @@ STR;
                         'created_by'  => 100000,
                         'updated_by'  => 100000,
                         'nik'         => $val['uid'] ?? null,
+                        'nik_employee' => !empty($val['uid']) ? $this->prefix . $val['uid'] : null,
                         'checktime'   => $val['timestamp'] ?? null,
                         'status'      => $val['status'] ?? null,
                         'verify'      => $val['verif_mode'] ?? null,
@@ -282,13 +285,14 @@ STR;
         $lvlManager = 100003;
 
         foreach ($data as $val) {
-            $emp = $mEmployee->where("nik", $val['nik'])->first();
+            $nik_employee = $this->prefix . $val['nik'];
+            $emp = $mEmployee->where("nik", $nik_employee)->first();
 
             if ($emp) {
                 $date = date('Y-m-d', strtotime($val['checktime']));
 
                 $attToday = $this->model->getAttendance([
-                    'v_attendance.nik'        => $val['nik'],
+                    'v_attendance.nik'        => $nik_employee,
                     'v_attendance.date'       => $date
                 ])->getRow();
 

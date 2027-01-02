@@ -48,6 +48,7 @@ class M_Employee extends Model
 		'superior_id',
 		'marital_status',
 		'registerdate',
+		'sas_registerdate',
 		'childnumber',
 		'nos',
 		'card_id',
@@ -225,7 +226,7 @@ class M_Employee extends Model
 			$code = "01";
 		}
 
-		$prefix = $year . $month . $code;
+		$prefix = 'EL' . $year . $month . $code;
 
 		return $prefix;
 	}
@@ -439,5 +440,4 @@ class M_Employee extends Model
 			'reviewer_id' => $reviewerId ?: 0,
 		];
 	}
-
 }
