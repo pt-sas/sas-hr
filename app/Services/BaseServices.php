@@ -80,6 +80,8 @@ class BaseServices
     protected $Status_MAGANG = 100007;
     /** Status KONTRAK */
     protected $Status_KONTRAK = 100008;
+    /** Status NON-AKTIF */
+    protected $Status_NONAKTIF = 100009;
 
     //SUBMISSION TYPE
     /** Tipe Pengajuan Satu Hari */

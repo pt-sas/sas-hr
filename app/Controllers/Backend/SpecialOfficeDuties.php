@@ -450,7 +450,7 @@ class SpecialOfficeDuties extends BaseController
                         $whereClause .= " OR md_employee.superior_id = $empId)";
                     }
 
-                    $whereClause .= " AND md_employee.md_status_id NOT IN ({$this->Status_RESIGN}, {$this->Status_OUTSOURCING})";
+                    $whereClause .= " AND md_employee.md_status_id NOT IN ({$this->Status_RESIGN}, {$this->Status_OUTSOURCING}, {$this->Status_NONAKTIF})";
                 }
 
                 $dataEmployee = $employee->getEmployee($whereClause);
