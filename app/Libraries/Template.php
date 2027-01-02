@@ -500,7 +500,7 @@ class Template
 
         $cycleStage  = M_Appraisal::resolveCycleStageFromRow($row);
         $cycleStatus = strtoupper((string) ($row['cycle_status'] ?? 'OPEN'));
-        $isCycleOpen = ($cycleStatus !== 'CLOSED');
+        $isCycleOpen = ($cycleStatus !== 'CLOSED') && ($cycleStage < 6);
 
         $uri       = $this->request->uri->getSegment(2);
         $canUpdate = $this->access->checkCrud($uri, $this->isUpdate) === 'Y';
@@ -527,7 +527,7 @@ class Template
         } elseif ($status === M_Appraisal::STATUS_FINAL) {
             $actions .= '<a class="btn btn-sm" href="' . base_url('sas/penilaian/complete/' . $id) . '" title="Rapor Kinerja"><i class="fas fa-file-alt text-success"></i></a>';
         } else {
-            $actions .= '<a class="btn btn-sm" onclick="Edit(\'' . $id . '\', \'VIEW\')" title="Lihat Detail"><i class="fas fa-eye text-info"></i></a>';
+            $actions .= '<a class="btn btn-sm" href="' . base_url('sas/penilaian/complete/' . $id) . '" title="Pratinjau Form"><i class="fas fa-eye text-info"></i></a>';
         }
 
         // Score Comparison & History Action Button (only after Penilaian has been scored)

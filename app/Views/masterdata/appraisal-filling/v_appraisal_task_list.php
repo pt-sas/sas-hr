@@ -2,6 +2,7 @@
 
 <?= $this->section('content'); ?>
 <?= $this->include('Views/masterdata/appraisal-reusable/modal_score_comparison') ?>
+<?= $this->include('Views/masterdata/appraisal-reusable/modal_attendance_summary') ?>
 
 
 <?php
@@ -220,6 +221,40 @@
     .atl-tl-line { font-size:13px; color:var(--atl-sub); margin:2px 0; }
     .atl-tl-note { font-size:13px; color:var(--atl-ink); background:var(--atl-soft); border:1px solid var(--atl-line); border-radius:8px; padding:8px 10px; margin-top:6px; }
 
+    /* Draft row highlight (overrides Bootstrap .table-striped) */
+    .atl-page .tb_display tbody tr.atl-row-draft,
+    .atl-page .tb_display tbody tr.atl-row-draft:nth-of-type(odd),
+    .atl-page .tb_display tbody tr:has([data-draft="1"]),
+    .atl-page .tb_display tbody tr:has([data-draft="1"]):nth-of-type(odd) {
+        background-color: #fffbeb !important;
+    }
+    .atl-page .tb_display tbody tr.atl-row-draft:hover,
+    .atl-page .tb_display tbody tr:has([data-draft="1"]):hover {
+        background-color: #fef3c7 !important;
+    }
+    .atl-page .tb_display tbody tr.atl-row-draft td:first-child,
+    .atl-page .tb_display tbody tr:has([data-draft="1"]) td:first-child {
+        border-left: 3px solid #f59e0b;
+    }
+    .atl-draft-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 6px;
+        padding: 2px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 3px;
+        border-width: 1.5px;
+        border-style: solid;
+        vertical-align: middle;
+
+        /* Opsi A: Amber */
+        background: #FFF1D6;
+        border-color: #F0B44C;
+        color: #8A4B08;
+    }
+
     /* Mobile: stepper vertical */
     @media (max-width: 767.98px) {
         .atl-hero, .atl-stepper, .atl-panel-head, .atl-toolbar { padding-left:16px; padding-right:16px; }
@@ -241,16 +276,9 @@
 <!-- CARD FORM (Action T standard: hidden by default in custom.css) -->
 <div class="card-body card-form" id="card_form_container"></div>
 
-<!-- Filter form for Process.js datatables -->
-<div class="d-none filter_page">
-    <form id="filter_task_list">
-        <input type="hidden" name="role_tab" id="filter_role_tab" value="<?= esc($default_tab ?? 'EVALUATOR') ?>">
-    </form>
-</div>
-
 <div class="card-body card-main atl-page">
 
-    <?php if (!$hasActiveCycle && empty($count_history)): ?>
+    <?php if (!$hasActiveCycle && empty($count_history) && empty($count_employee)): ?>
     <!-- =================================================================== -->
     <!-- EMPTY STATE: NO ACTIVE CYCLE & NO HISTORY                           -->
     <!-- =================================================================== -->
@@ -367,7 +395,7 @@
             <?php if (!empty($can_all)): ?>
             <li role="presentation">
                 <button type="button" class="atl-tab" id="tab_all" role="tab" aria-selected="<?= ($default_tab ?? 'EVALUATOR') === 'ALL' ? 'true' : 'false' ?>" tabindex="<?= ($default_tab ?? 'EVALUATOR') === 'ALL' ? '0' : '-1' ?>" data-role="ALL">
-                    <i class="fas fa-layer-group" aria-hidden="true"></i> Semua Penilaian
+                    <i class="fas fa-layer-group" aria-hidden="true"></i> Penilaian Berjalan
                     <span class="atl-count ml-1"><?= (int) ($count_all ?? 0) ?></span>
                 </button>
             </li>
@@ -431,6 +459,7 @@
                     <th>Cabang</th>
                     <th>Divisi</th>
                     <th class="text-center">Siklus Penilaian</th>
+                    <th class="text-center">Nilai</th>
                     <th class="text-center" style="width: 150px;">Tahapan</th>
                     <th class="text-center" style="width: 90px;">Aksi</th>
                 </tr>
@@ -474,6 +503,9 @@
     </div>
 </div>
 
+<?= $this->include('Views/masterdata/appraisal-reusable/modal_attachment') ?>
+
+<script src="<?= base_url('custom/js/appraisal-attachment-modal.js') ?>"></script>
 <script src="<?= base_url('custom/js/appraisal-filling.js') ?>"></script>
 <script>
 (function () {
@@ -485,7 +517,44 @@
         var $ = window.jQuery;
         var activeRole = $('#filter_role_tab').val() || 'EVALUATOR';
         var currentStage = <?= (int) $currentStage ?>;
+        var allStatusOptions = <?= json_encode(\App\Models\M_Appraisal::getStatusLabels(), JSON_UNESCAPED_UNICODE) ?>;
+        var isAdminUser = <?= !empty($is_admin) ? 'true' : 'false' ?>;
+        var hasEvalTab  = <?= !empty($can_evaluator) ? 'true' : 'false' ?>;
+        var hasRevTab   = <?= !empty($can_reviewer) ? 'true' : 'false' ?>;
         var auditTrigger = null;
+
+        function syncStatusFilterForTab(roleTab) {
+            var $col = $('#filter_status_col');
+            var $sel = $('#filter_status');
+            if (!$col.length || !$sel.length) return;
+
+            var allowed = null;
+            if (roleTab === 'ALL') {
+                allowed = ['PENILAIAN', 'SUBMIT_PENILAIAN', 'REVIEW', 'SUBMIT_REVIEW'];
+            } else if (roleTab === 'HISTORY' && !isAdminUser) {
+                if (hasEvalTab) {
+                    allowed = ['SUBMIT_PENILAIAN', 'REVIEW', 'SUBMIT_REVIEW', 'FINAL'];
+                } else if (hasRevTab) {
+                    allowed = ['SUBMIT_REVIEW', 'FINAL'];
+                }
+            }
+
+            if (!allowed) {
+                $sel.val('').trigger('change.select2');
+                $col.addClass('d-none');
+                return;
+            }
+
+            var currentVal = $sel.val();
+            $sel.empty().append('<option value="">Semua Status</option>');
+            allowed.forEach(function (code) {
+                if (allStatusOptions[code]) {
+                    $sel.append($('<option>', { value: code, text: allStatusOptions[code] }));
+                }
+            });
+            $sel.val(allowed.indexOf(currentVal) !== -1 ? currentVal : '').trigger('change.select2');
+            $col.removeClass('d-none');
+        }
 
         if (window.AppraisalForm) {
             window.AppraisalForm.bindHostActions({
@@ -507,6 +576,27 @@
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
+        // Show redirected guard errors via standard SweetAlert2 Toast popup
+        <?php if ($toastErr = session()->getFlashdata('appraisal_toast_error')) : ?>
+        setTimeout(function () {
+            if (typeof Toast !== 'undefined' && Toast && typeof Toast.fire === 'function') {
+                Toast.fire({
+                    type: 'error',
+                    title: <?= json_encode($toastErr, JSON_UNESCAPED_UNICODE) ?>
+                });
+            } else if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    type: 'error',
+                    title: <?= json_encode($toastErr, JSON_UNESCAPED_UNICODE) ?>,
+                    toast: true,
+                    position: 'top',
+                    showConfirmButton: false,
+                    timer: 4000
+                });
+            }
+        }, 150);
+        <?php endif; ?>
+
         // Standard Action T Dynamic Form Population (matching v_appraisal_template.php:414-426)
         $(document).ajaxSuccess(function (event, xhr, settings) {
             if (settings.url && settings.url.indexOf('penilaian/show/') !== -1) {
@@ -519,8 +609,20 @@
                         if (evalForm && window.AppraisalForm) {
                             window.AppraisalForm.mount(evalForm);
                         }
-                        // Ensure save button in card header is enabled and accessible
-                        $('.save_form').removeAttr('disabled').prop('disabled', false);
+                        var formMode = evalForm ? (evalForm.getAttribute('data-mode') || '').toLowerCase() : '';
+                        var isViewOnly = (formMode === 'view');
+                        $('.save_form')
+                            .toggleClass('d-none', isViewOnly)
+                            .prop('disabled', isViewOnly);
+                    } else if (r && !r.success) {
+                        // Return to table view if show() rejected access (Process.js already fires Toast error)
+                        $('#card_form_container').empty().hide();
+                        $('.card-main').show();
+                        $('.card-button').hide();
+                        $('.card-header button, .card-header a').show();
+                        if ($('.filter_page').length && !$('.filter_page').hasClass('d-none')) {
+                            $('.filter_page').show();
+                        }
                     }
                 } catch (e) {}
             }
@@ -532,6 +634,7 @@
             $tab.attr({ 'aria-selected': 'true', tabindex: '0' });
             activeRole = $tab.data('role') || 'EVALUATOR';
             $('#filter_role_tab').val(activeRole);
+            syncStatusFilterForTab(activeRole);
             if (activeRole === 'EMPLOYEE' && currentStage < 4) {
                 $('#notice_reading_not_started').addClass('is-visible');
             } else {
@@ -544,6 +647,8 @@
             }
         }
 
+        syncStatusFilterForTab(activeRole);
+
         if (activeRole === 'EMPLOYEE' && currentStage < 4) {
             $('#notice_reading_not_started').addClass('is-visible');
         } else {
@@ -551,6 +656,14 @@
         }
 
         $('#appraisal_role_tabs').on('click', '.atl-tab', function () { selectTab($(this)); });
+
+        // Highlight draft rows on every DataTable redraw
+        $('.tb_display').on('draw.dt', function () {
+            $(this).find('tbody tr').each(function () {
+                var $tr = $(this);
+                $tr.toggleClass('atl-row-draft', $tr.find('[data-draft="1"]').length > 0);
+            });
+        });
         $('#appraisal_role_tabs').on('keydown', '.atl-tab', function (e) {
             var $tabs = $('#appraisal_role_tabs .atl-tab'), i = $tabs.index(this);
             if (e.key === 'ArrowRight') { e.preventDefault(); selectTab($tabs.eq((i + 1) % $tabs.length)); }

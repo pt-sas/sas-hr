@@ -29,7 +29,7 @@
             <span class="ap-category-badge">Ya / Tidak</span>
         </div>
         <?php if ($displayMode === 'edit'): ?>
-            <span class="text-muted font-weight-bold" style="font-size: 13px;">*Beri tanda centang pada perilaku yang ditunjukkan</span>
+            <span class="text-danger font-weight-bold" style="font-size: 13px;">*Beri tanda centang pada perilaku yang ditunjukkan</span>
         <?php endif; ?>
     </div>
 
@@ -85,7 +85,7 @@
                                 </td>
                                 <td class="text-center align-middle">
                                     <?php if ($evalChecked): ?>
-                                        <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                        <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                     <?php else: ?>
                                         <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                     <?php endif; ?>
@@ -93,9 +93,9 @@
                                 <td class="text-center align-middle">
                                     <?php if ($isReviewed): ?>
                                         <?php if ($reviewerChecked): ?>
-                                            <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                            <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                         <?php elseif ($evalChecked): ?>
-                                            <span style="color: #dc2626; font-weight: 800; font-size: 13px; background: #fef2f2; border: 1.5px solid #fecaca; padding: 3px 10px; border-radius: 4px;">&times;</span>
+                                            <span class="ap-compare-cross" role="img" aria-label="Tidak"></span>
                                         <?php else: ?>
                                             <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                         <?php endif; ?>
@@ -107,9 +107,9 @@
                                     <?php if ($isHr): ?>
                                         <?php $hrBaseChecked = $isReviewed ? $reviewerChecked : $evalChecked; ?>
                                         <?php if ($hrChecked): ?>
-                                            <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                            <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                         <?php elseif ($hrBaseChecked): ?>
-                                            <span style="color: #dc2626; font-weight: 800; font-size: 13px; background: #fef2f2; border: 1.5px solid #fecaca; padding: 3px 10px; border-radius: 4px;">&times;</span>
+                                            <span class="ap-compare-cross" role="img" aria-label="Tidak"></span>
                                         <?php else: ?>
                                             <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                         <?php endif; ?>
@@ -182,7 +182,7 @@
                                                        class="form-control form-control-sm operator-other-input"
                                                        data-item-id="<?= $itemId ?>"
                                                        placeholder="Tuliskan kriteria tambahan..."
-                                                       style="flex: 1; min-width: 200px; height: 32px; border-radius: 4px; font-size: 13.5px;">
+                                                       style="flex: 1; min-width: 200px; height: 34px; border-radius: 4px; font-size: 15px;">
                                             <?php else: ?>
                                                 <span class="ap-action-text font-italic text-muted"><?= ! empty($otherText) ? esc($otherText) : '-' ?></span>
                                             <?php endif; ?>
@@ -197,7 +197,7 @@
                                 </td>
                                 <td class="<?= $displayMode === 'readonly' ? 'text-center align-middle' : 'ap-check-cell' ?>">
                                     <?php if ($displayMode === 'readonly'): ?>
-                                        <input type="checkbox" <?= $isChecked ? 'checked' : '' ?> disabled aria-label="<?= esc($title) ?>" style="width: 18px; height: 18px; cursor: default; accent-color: #2563eb;">
+                                        <span class="<?= $isChecked ? 'ap-compare-check' : 'ap-compare-unchecked' ?>" role="img" aria-label="<?= esc($title) ?>: <?= $isChecked ? 'Ya' : 'Tidak' ?>"></span>
                                     <?php else: ?>
                                         <div class="custom-control custom-checkbox">
                                             <input type="checkbox"

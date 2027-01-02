@@ -118,7 +118,8 @@ class AppraisalEvaluation extends BaseController
     }
 
     /**
-     * Check if the current user has admin/all-data access for appraisals.
+     * Check if the current user has HRD/Admin privilege for appraisal operations.
+     * Uses W_Emp_Admin only so Direksi/GM with W_Emp_All_Data use their role tabs.
      */
     protected function isAppraisalAdmin(int $empId = 0): bool
     {
@@ -127,8 +128,7 @@ class AppraisalEvaluation extends BaseController
             return false;
         }
 
-        return (bool) $this->access->getUserRoleName($userId, 'W_Emp_All_Data')
-            || (bool) $this->access->getUserRoleName($userId, 'W_Emp_Admin');
+        return (bool) $this->access->getUserRoleName($userId, 'W_Emp_Admin');
     }
 
     /**
@@ -192,56 +192,35 @@ class AppraisalEvaluation extends BaseController
         $delegatedEmpIdsWithoutUser = $this->getDelegatedEmployeesWithoutUser($userId);
         $empIdsForAck = array_values(array_unique(array_filter(array_merge([$empId], $delegatedEmpIdsWithoutUser))));
 
-        // Count employee tasks: finalized history across all cycles + active-cycle pending ack when Stage >= 4
+        // Count employee active tasks: active-cycle pending ack when Stage >= 4 (finalized history lives in HISTORY tab)
         $countEmp = 0;
-        if (! empty($empIdsForAck)) {
-            $countEmpHistory = $this->model->whereIn('md_employee_id', $empIdsForAck)
-                                           ->where('isactive', 'Y')
-                                           ->where('status', M_Appraisal::STATUS_FINAL)
-                                           ->countAllResults();
-
-            $countEmpActive = 0;
-            if ($activeCycleId > 0 && ($isAdmin || $currentStage >= 4)) {
-                $countEmpActive = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
-                                              ->whereIn('md_employee_id', $empIdsForAck)
-                                              ->where('isactive', 'Y')
-                                              ->where('status', M_Appraisal::STATUS_SUBMIT_REVIEW)
-                                              ->countAllResults();
-            }
-
-            $countEmp = $countEmpHistory + $countEmpActive;
+        if (! empty($empIdsForAck) && $activeCycleId > 0 && ($isAdmin || $currentStage >= 4)) {
+            $countEmp = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
+                                    ->whereIn('md_employee_id', $empIdsForAck)
+                                    ->where('isactive', 'Y')
+                                    ->where('status', M_Appraisal::STATUS_SUBMIT_REVIEW)
+                                    ->countAllResults();
         }
 
-        // Count personal history (Finalized past appraisals)
+        // Count history (Completed-by-role appraisals scoped strictly to current active cycle)
         $countHistory = 0;
-        if ($isAdmin) {
-            $countHistory = $this->model->where('isactive', 'Y')
-                                        ->where('status', M_Appraisal::STATUS_FINAL)
-                                        ->countAllResults();
-        } elseif (! empty($empIdsForAck)) {
-            $countHistory = $this->model->whereIn('md_employee_id', $empIdsForAck)
-                                        ->where('isactive', 'Y')
-                                        ->where('status', M_Appraisal::STATUS_FINAL)
-                                        ->countAllResults();
+        if ($activeCycleId > 0) {
+            $historyBuilder = $this->db->table($this->model->table)
+                ->where("{$this->model->table}.isactive", 'Y');
+            $this->applyHistoryScope($historyBuilder, $this->model->table, $isAdmin, $empId, $empIdsForAck, $activeCycleId);
+            $countHistory = $historyBuilder->countAllResults();
         }
 
-        // Count all appraisals (for Admin / Super HRD overview, scoped strictly to active cycle)
+        // Count active (non-final) appraisals for Admin / Super HRD overview, scoped strictly to active cycle
         $countAll = 0;
         if ($isAdmin && $activeCycle) {
             $countAll = $this->model->where('isactive', 'Y')
-                ->where('md_appraisal_cycle_id', (int) $activeCycle->md_appraisal_cycle_id)
+                ->where('md_appraisal_cycle_id', $activeCycleId)
+                ->where('status !=', M_Appraisal::STATUS_FINAL)
                 ->countAllResults();
         }
 
         $totalActiveTasks = $countEvaluator + $countReviewer;
-
-        // Render empty state when there is no active cycle for Admin, or no cycle/tasks/history for non-Admin
-        $showAdminEmpty    = $isAdmin && ! $activeCycle;
-        $showEmployeeEmpty = ! $isAdmin && ! $activeCycle && $totalActiveTasks === 0 && $countEmp === 0 && $countHistory === 0;
-
-        if ($showAdminEmpty || $showEmployeeEmpty) {
-            return $this->template->render('masterdata/appraisal-filling/v_appraisal_empty');
-        }
 
         // 3. Resolve user levelling and tab permissions
         $empLevel = null;
@@ -254,33 +233,72 @@ class AppraisalEvaluation extends BaseController
             $empLevel = strtoupper($empRow->level_name ?? '');
         }
 
+        $hasActive              = (bool) $activeCycle;
+        $hasEvaluatorAssignment = ! $isAdmin && $hasActive && $empId > 0 && (
+            $countEvaluator > 0
+            || $this->model->where('md_appraisal_cycle_id', $activeCycleId)
+                ->where('snapshot_evaluator_id', $empId)
+                ->where('isactive', 'Y')
+                ->countAllResults() > 0
+        );
+        $canEvaluator   = ! $isAdmin && $hasActive && ($empLevel === 'MANAGER' || $hasEvaluatorAssignment);
+        $canReviewer    = ! $isAdmin && $hasActive && (in_array($empLevel, ['GM', 'DIREKSI']) || $countReviewer > 0);
+        $isPureEmployee = ! $isAdmin && ! $canEvaluator && ! $canReviewer && ! in_array($empLevel, ['MANAGER', 'GM', 'DIREKSI'], true);
+
+        if ($isPureEmployee && ! empty($empIdsForAck) && $activeCycleId > 0) {
+            $countEmpHistory = $this->model->where('md_appraisal_cycle_id', $activeCycleId)
+                ->whereIn('md_employee_id', $empIdsForAck)
+                ->where('isactive', 'Y')
+                ->where('status', M_Appraisal::STATUS_FINAL)
+                ->countAllResults();
+            $countEmp += $countEmpHistory;
+        }
+
+        // Render empty state when there is no active cycle and no accessible tasks/history
+        $showAdminEmpty    = $isAdmin && ! $activeCycle;
+        $showEmployeeEmpty = ! $isAdmin && ! $activeCycle && $totalActiveTasks === 0 && $countEmp === 0 && $countHistory === 0;
+
+        if ($showAdminEmpty || $showEmployeeEmpty) {
+            return $this->template->render('masterdata/appraisal-filling/v_appraisal_empty');
+        }
+
         // Tab permissions
-        // For Admin / Super HRD roles, show ONLY the "Semua Penilaian" (ALL) tab
+        // For Admin / Super HRD roles, show "Penilaian Berjalan" (ALL) + "Riwayat Penilaian" (HISTORY)
         if ($isAdmin) {
-            $canAll       = true;
+            $canAll       = $hasActive;
             $canEvaluator = false;
             $canReviewer  = false;
             $canEmployee  = false;
-            $canHistory   = false;
+            $canHistory   = $hasActive;
             $defaultTab   = 'ALL';
         } else {
-            $canAll       = false;
-            $canEvaluator = in_array($empLevel, ['MANAGER', 'GM', 'DIREKSI']) || $countEvaluator > 0;
-            $canReviewer  = in_array($empLevel, ['GM', 'DIREKSI']) || $countReviewer > 0;
-            $canEmployee  = ($empId > 0 || ! empty($delegatedEmpIdsWithoutUser));
-            $canHistory   = false;
+            $canAll = false;
 
-            $defaultTab   = 'EVALUATOR';
-            if ($countEvaluator === 0 && $countReviewer > 0) {
-                $defaultTab = 'REVIEWER';
-            } elseif ($countEvaluator === 0 && $countReviewer === 0 && $countEmp > 0) {
-                $defaultTab = 'EMPLOYEE';
-            } elseif (! $canEvaluator && $canReviewer) {
-                $defaultTab = 'REVIEWER';
-            } elseif (! $canEvaluator && $canEmployee) {
-                $defaultTab = ($countEmp > 0 || $currentStage >= 4) ? 'EMPLOYEE' : ($canReviewer ? 'REVIEWER' : 'EMPLOYEE');
+            if ($isPureEmployee) {
+                // Regular employee: single "Penilaian Saya" tab scoped strictly to current active cycle
+                $canEmployee = $hasActive && ($empId > 0 || ! empty($delegatedEmpIdsWithoutUser));
+                $canHistory  = false;
+                $defaultTab  = 'EMPLOYEE';
+            } else {
+                $canEmployee = $hasActive && ($empId > 0 || ! empty($delegatedEmpIdsWithoutUser));
+                $canHistory  = $hasActive && ($empId > 0 || ! empty($delegatedEmpIdsWithoutUser));
+
+                $defaultTab = 'EVALUATOR';
+                if ($countEvaluator === 0 && $countReviewer > 0) {
+                    $defaultTab = 'REVIEWER';
+                } elseif ($countEvaluator === 0 && $countReviewer === 0 && $countEmp > 0) {
+                    $defaultTab = 'EMPLOYEE';
+                } elseif (! $canEvaluator && $canReviewer) {
+                    $defaultTab = 'REVIEWER';
+                } elseif (! $canEvaluator && $canEmployee) {
+                    $defaultTab = ($countEmp > 0 || $currentStage >= 4) ? 'EMPLOYEE' : ($canReviewer ? 'REVIEWER' : 'EMPLOYEE');
+                } elseif (! $canEvaluator && ! $canReviewer && ! $canEmployee) {
+                    $defaultTab = 'HISTORY';
+                }
             }
         }
+
+        $showFilter = ($isAdmin || $canEvaluator || $canReviewer || ! empty($delegatedEmpIdsWithoutUser));
 
         $data = [
             'active_cycle'      => $activeCycle,
@@ -295,6 +313,8 @@ class AppraisalEvaluation extends BaseController
             'can_reviewer'      => $canReviewer,
             'can_employee'      => $canEmployee,
             'can_history'       => $canHistory,
+            'is_admin'          => $isAdmin,
+            'show_filter'       => $showFilter,
             'has_delegated_emp' => ! empty($delegatedEmpIdsWithoutUser),
             'delegated_emp_ids' => $delegatedEmpIdsWithoutUser,
             'default_tab'       => $defaultTab,
@@ -323,12 +343,14 @@ class AppraisalEvaluation extends BaseController
                 // 1. Early parse of DataTable form filters (Process.js sends form: [ {name, value}, ... ])
                 $formFilter = $this->request->getPost('form') ?? [];
                 $formValues = [];
+                $formMulti  = [];
                 if (is_array($formFilter)) {
                     foreach ($formFilter as $row) {
                         $name  = $row['name']  ?? null;
                         $value = $row['value'] ?? null;
-                        if ($name && $value !== '' && $value !== null) {
-                            $formValues[$name] = $value;
+                        if ($name && $value !== '' && $value !== null && $value !== '0') {
+                            $formValues[$name]  = $value;
+                            $formMulti[$name][] = $value;
                         }
                     }
                 }
@@ -337,42 +359,40 @@ class AppraisalEvaluation extends BaseController
 
                 $table   = $this->model->table;
                 $builder = $this->db->table($table)
-                    ->select($this->model->getSelect() . ", {$table}.evaluator_submitted_at, {$table}.reviewer_reviewed_at, eval.nik as evaluator_nik, rev.nik as reviewer_nik");
+                    ->select($this->model->getSelect() . ", t.target_group as template_target_group, {$table}.evaluator_comment, {$table}.development_plan, {$table}.pass_to, {$table}.reviewer_comment, {$table}.evaluator_submitted_at, {$table}.reviewer_reviewed_at, eval.nik as evaluator_nik, rev.nik as reviewer_nik");
                 foreach ($this->model->getJoin() as $join) {
                     $builder->join($join['tableJoin'], $join['columnJoin'], $join['typeJoin']);
                 }
+                $builder->join('md_appraisal_template t', "t.md_appraisal_template_id = {$table}.md_appraisal_template_id", 'left');
                 $builder->where("{$table}.isactive", 'Y');
 
                 // Role Tab Scope (If Admin/System $empId <= 0 or roleTab is ALL, don't filter to single user)
                 $isAdmin = $this->isAppraisalAdmin($empId);
 
-                $currentDate = date('Y-m-d');
-                $activeCycle = $this->cycleService->getActiveCycle($currentDate);
+                $currentDate   = date('Y-m-d');
+                $activeCycle   = $this->cycleService->getActiveCycle($currentDate);
+                $activeCycleId = $activeCycle ? (int) $activeCycle->md_appraisal_cycle_id : 0;
 
                 if ($roleTab !== 'HISTORY' && $roleTab !== 'EMPLOYEE') {
-                    if ($activeCycle) {
-                        $builder->where("{$table}.md_appraisal_cycle_id", (int) $activeCycle->md_appraisal_cycle_id);
+                    if ($activeCycleId > 0) {
+                        $builder->where("{$table}.md_appraisal_cycle_id", $activeCycleId);
                     } else {
                         $builder->where('1 = 0', null, false);
                     }
                 }
 
-                if ($roleTab === 'HISTORY') {
+                if ($roleTab === 'ALL') {
                     if (! $isAdmin) {
-                        $userId       = (int) ($this->access->getSessionUser() ?? $this->session->get('sys_user_id') ?? 0);
-                        $delegatedIds = $this->getDelegatedEmployeesWithoutUser($userId);
-                        $ackEmpIds    = array_values(array_unique(array_filter(array_merge([$empId], $delegatedIds))));
-
-                        if (! empty($ackEmpIds)) {
-                            $builder->whereIn("{$table}.md_employee_id", $ackEmpIds);
-                        } elseif ($empId > 0) {
-                            $builder->where("{$table}.md_employee_id", $empId);
-                        } else {
-                            $builder->where('1 = 0');
-                        }
+                        $builder->where('1 = 0', null, false);
+                    } else {
+                        $builder->where("{$table}.status !=", M_Appraisal::STATUS_FINAL);
                     }
-                    $builder->where("{$table}.status", M_Appraisal::STATUS_FINAL);
-                } elseif ($empId > 0 && (! $isAdmin || $roleTab !== 'ALL')) {
+                } elseif ($roleTab === 'HISTORY') {
+                    $userId       = (int) ($this->access->getSessionUser() ?? $this->session->get('sys_user_id') ?? 0);
+                    $delegatedIds = $this->getDelegatedEmployeesWithoutUser($userId);
+                    $ackEmpIds    = array_values(array_unique(array_filter(array_merge([$empId], $delegatedIds))));
+                    $this->applyHistoryScope($builder, $table, $isAdmin, $empId, $ackEmpIds, $activeCycleId);
+                } elseif ($empId > 0) {
                     if (! $isAdmin) {
                         $empRow = $this->db->table('md_employee e')
                             ->select('l.name as level_name')
@@ -399,7 +419,8 @@ class AppraisalEvaluation extends BaseController
                     }
 
                     if ($roleTab === 'REVIEWER') {
-                        $builder->where("{$table}.snapshot_reviewer_id", $empId);
+                        $builder->where("{$table}.snapshot_reviewer_id", $empId)
+                                ->where("{$table}.status", M_Appraisal::STATUS_REVIEW);
                     } elseif ($roleTab === 'EMPLOYEE') {
                         $userId       = (int) ($this->access->getSessionUser() ?? $this->session->get('sys_user_id') ?? 0);
                         $delegatedIds = $this->getDelegatedEmployeesWithoutUser($userId);
@@ -413,29 +434,56 @@ class AppraisalEvaluation extends BaseController
 
                         $activeCycleStage = $this->resolveCycleStage();
                         $activeCycleId    = $activeCycle ? (int) $activeCycle->md_appraisal_cycle_id : 0;
+                        $isPureEmployee   = ! $isAdmin && empty($canEvaluator) && empty($canReviewer);
 
-                        if ($activeCycleId > 0 && ($isAdmin || $activeCycleStage >= 4)) {
-                            $builder->groupStart()
-                                ->where("{$table}.status", M_Appraisal::STATUS_FINAL)
-                                ->orGroupStart()
-                                    ->where("{$table}.md_appraisal_cycle_id", $activeCycleId)
-                                    ->where("{$table}.status", M_Appraisal::STATUS_SUBMIT_REVIEW)
-                                ->groupEnd()
-                            ->groupEnd();
+                        if ($isPureEmployee) {
+                            // Pure employee has no separate HISTORY tab: scope strictly to current active cycle
+                            if ($activeCycleId > 0) {
+                                $builder->where("{$table}.md_appraisal_cycle_id", $activeCycleId);
+                                if ($activeCycleStage >= 4) {
+                                    $builder->whereIn("{$table}.status", [M_Appraisal::STATUS_FINAL, M_Appraisal::STATUS_SUBMIT_REVIEW]);
+                                } else {
+                                    $builder->where("{$table}.status", M_Appraisal::STATUS_FINAL);
+                                }
+                            } else {
+                                $builder->where('1 = 0', null, false);
+                            }
+                        } elseif ($activeCycleId > 0 && ($isAdmin || $activeCycleStage >= 4)) {
+                            $builder->where("{$table}.md_appraisal_cycle_id", $activeCycleId)
+                                    ->where("{$table}.status", M_Appraisal::STATUS_SUBMIT_REVIEW);
                         } else {
-                            // Before READING phase (Stage < 4) or no active cycle: show only finalized history
-                            $builder->where("{$table}.status", M_Appraisal::STATUS_FINAL);
+                            // Before READING phase (Stage < 4) or no active cycle: finalized history lives in HISTORY tab
+                            $builder->where('1 = 0', null, false);
                         }
                     } elseif ($roleTab === 'EVALUATOR') {
-                        $builder->where("{$table}.snapshot_evaluator_id", $empId);
+                        $builder->where("{$table}.snapshot_evaluator_id", $empId)
+                                ->where("{$table}.status", M_Appraisal::STATUS_PENILAIAN);
                     }
                 }
 
                 // Filter search
-                M_Appraisal::applyDatatableSearch($builder, $table, $this->request->getPost('search')['value'] ?? null, false);
+                M_Appraisal::applyDatatableSearch($builder, $table, $this->request->getPost('search')['value'] ?? null, true);
 
-                // Form Filters (Status, Cycle ID, etc.)
-                if (isset($formValues['status'])) {
+                // Form Filters (Branch, Division, Levelling, Position, Status, Cycle ID)
+                $scopeColumnMap = [
+                    'md_branch_id'    => "{$table}.snapshot_branch_id",
+                    'md_division_id'  => "{$table}.snapshot_division_id",
+                    'md_levelling_id' => "{$table}.snapshot_levelling_id",
+                    'md_position_id'  => "{$table}.snapshot_position_id",
+                ];
+                foreach ($scopeColumnMap as $field => $column) {
+                    if (! empty($formMulti[$field])) {
+                        $ids = array_values(array_unique(array_filter(
+                            array_map('intval', $formMulti[$field]),
+                            static fn(int $v): bool => $v > 0
+                        )));
+                        if (! empty($ids)) {
+                            $builder->whereIn($column, $ids);
+                        }
+                    }
+                }
+
+                if (isset($formValues['status']) && $formValues['status'] !== 'ALL') {
                     $builder->where("{$table}.status", $formValues['status']);
                 }
                 if (isset($formValues['cycle_id'])) {
@@ -458,20 +506,88 @@ class AppraisalEvaluation extends BaseController
                 $data = [];
                 $number = $start;
 
+                // Batched draft detection for current page's PENILAIAN / REVIEW rows
+                $draftIds     = [];
+                $candidateIds = [];
+                foreach ($list as $item) {
+                    $st = $item['status'] ?? '';
+                    if ($st === M_Appraisal::STATUS_PENILAIAN || $st === M_Appraisal::STATUS_REVIEW) {
+                        $candidateIds[] = (int) $item['md_appraisal_id'];
+                    }
+                }
+                if (! empty($candidateIds)) {
+                    $respRows = $this->db->table('md_appraisal_response')
+                        ->select('md_appraisal_id, MAX(CASE WHEN evaluator_response IS NOT NULL AND evaluator_response != "" THEN 1 ELSE 0 END) as has_eval, MAX(CASE WHEN reviewer_response IS NOT NULL AND reviewer_response != "" THEN 1 ELSE 0 END) as has_rev', false)
+                        ->whereIn('md_appraisal_id', $candidateIds)
+                        ->where('isactive', 'Y')
+                        ->groupBy('md_appraisal_id')
+                        ->get()
+                        ->getResultArray();
+
+                    $respMap = [];
+                    foreach ($respRows as $r) {
+                        $respMap[(int) $r['md_appraisal_id']] = [
+                            'eval' => (int) $r['has_eval'] === 1,
+                            'rev'  => (int) $r['has_rev'] === 1,
+                        ];
+                    }
+
+                    foreach ($list as $item) {
+                        $aid = (int) $item['md_appraisal_id'];
+                        $st  = $item['status'] ?? '';
+                        if ($st === M_Appraisal::STATUS_PENILAIAN) {
+                            if (! empty($respMap[$aid]['eval'])
+                                || trim((string) ($item['evaluator_comment'] ?? '')) !== ''
+                                || trim((string) ($item['development_plan'] ?? '')) !== ''
+                                || trim((string) ($item['pass_to'] ?? '')) !== ''
+                            ) {
+                                $draftIds[$aid] = true;
+                            }
+                        } elseif ($st === M_Appraisal::STATUS_REVIEW) {
+                            if (! empty($respMap[$aid]['rev'])
+                                || trim((string) ($item['reviewer_comment'] ?? '')) !== ''
+                            ) {
+                                $draftIds[$aid] = true;
+                            }
+                        }
+                    }
+                }
+
                 $userId       = (int) ($this->access->getSessionUser() ?? $this->session->get('sys_user_id') ?? 0);
                 $delegatedIds = $this->getDelegatedEmployeesWithoutUser($userId);
+
+                helper('appraisal_view');
 
                 foreach ($list as $value) {
                     $number++;
                     $id     = $value['md_appraisal_id'];
                     $status = $value['status'] ?? M_Appraisal::STATUS_PENILAIAN;
                     $score  = $value['final_score'] !== null ? number_format((float) $value['final_score'], 2) : '-';
+                    $rating = $value['rating'] ?? '-';
+
+                    // Score & Grade Badge (Single Line with hyphen, matching Monitoring Penilaian)
+                    $scoreCol = '<div class="text-center">';
+                    if ($score !== '-') {
+                        $numScore   = (float) $value['final_score'];
+                        $rowGroup   = strtoupper((string) ($value['template_target_group'] ?? 'PERMANENT'));
+                        $ratingMeta = appraisal_rating_meta($numScore, $rowGroup === 'OPERATOR');
+                        $scoreColor = $ratingMeta['text_class'];
+                        $scoreCol  .= '<span class="font-weight-bold ' . $scoreColor . '">' . $score . '</span>';
+                        if (!empty($rating) && $rating !== '-') {
+                            $shortRating = esc(trim(explode('(', $rating)[0]));
+                            $scoreCol   .= ' <span class="badge ml-1" style="' . $ratingMeta['pill_style'] . 'font-size:11px;font-weight:700;padding:3px 7px;border-radius:4px;">' . $shortRating . '</span>';
+                        }
+                    } else {
+                        $scoreCol .= '<span class="text-muted">-</span>';
+                    }
+                    $scoreCol .= '</div>';
 
                     // Status Badge
                     $statusBadge = $this->renderStatusBadge($status);
 
                     // Workflow Stage progress dots / Stage label
-                    $stageProgress = $this->renderStageProgress($status, $value);
+                    $isDraft       = ! empty($draftIds[(int) $id]);
+                    $stageProgress = $this->renderStageProgress($status, $value, $isDraft);
 
                     // Contextual Action Buttons based on Role & Status
                     $actionBtn = $this->renderActionButton($value, $roleTab, $empId);
@@ -502,8 +618,9 @@ class AppraisalEvaluation extends BaseController
                     $row[] = $cabangCol;                             // [5] Cabang
                     $row[] = $divisiCol;                             // [6] Divisi
                     $row[] = '<strong>' . $cycTitle . '</strong>';   // [7] Siklus Penilaian
-                    $row[] = $stageProgress;                         // [8] Tahapan (Plain Text)
-                    $row[] = $actionBtn;                             // [9] Aksi Buttons
+                    $row[] = $scoreCol;                              // [8] Nilai
+                    $row[] = $stageProgress;                         // [9] Tahapan (Plain Text)
+                    $row[] = $actionBtn;                             // [10] Aksi Buttons
 
                     $data[] = $row;
                 }
@@ -525,6 +642,69 @@ class AppraisalEvaluation extends BaseController
                 ]);
             }
         }
+    }
+
+    /**
+     * Apply role-aware scope for the Riwayat Penilaian (HISTORY) tab,
+     * strictly scoped to the current active cycle:
+     * - Admin/HRD: all FINAL records in the active cycle.
+     * - Non-admin: records in the active cycle past the user's own privilege stage
+     *   (Employee -> FINAL, Evaluator -> post-PENILAIAN, Reviewer -> SUBMIT_REVIEW/FINAL).
+     */
+    protected function applyHistoryScope($builder, string $table, bool $isAdmin, int $empId, array $ackEmpIds, int $activeCycleId): void
+    {
+        if ($activeCycleId <= 0) {
+            $builder->where('1 = 0', null, false);
+            return;
+        }
+
+        $builder->where("{$table}.md_appraisal_cycle_id", $activeCycleId);
+
+        if ($isAdmin) {
+            $builder->where("{$table}.status", M_Appraisal::STATUS_FINAL);
+            return;
+        }
+
+        if (empty($ackEmpIds) && $empId <= 0) {
+            $builder->where('1 = 0', null, false);
+            return;
+        }
+
+        $evaluatorHistoryStatuses = [
+            M_Appraisal::STATUS_SUBMIT_PENILAIAN,
+            M_Appraisal::STATUS_REVIEW,
+            M_Appraisal::STATUS_SUBMIT_REVIEW,
+            M_Appraisal::STATUS_FINAL,
+        ];
+        $reviewerHistoryStatuses = [
+            M_Appraisal::STATUS_SUBMIT_REVIEW,
+            M_Appraisal::STATUS_FINAL,
+        ];
+
+        $builder->groupStart();
+        $hasBranch = false;
+
+        if (! empty($ackEmpIds)) {
+            $builder->groupStart()
+                ->whereIn("{$table}.md_employee_id", $ackEmpIds)
+                ->where("{$table}.status", M_Appraisal::STATUS_FINAL)
+                ->groupEnd();
+            $hasBranch = true;
+        }
+
+        if ($empId > 0) {
+            $method = $hasBranch ? 'orGroupStart' : 'groupStart';
+            $builder->{$method}()
+                ->where("{$table}.snapshot_evaluator_id", $empId)
+                ->whereIn("{$table}.status", $evaluatorHistoryStatuses)
+                ->groupEnd()
+                ->orGroupStart()
+                ->where("{$table}.snapshot_reviewer_id", $empId)
+                ->whereIn("{$table}.status", $reviewerHistoryStatuses)
+                ->groupEnd();
+        }
+
+        $builder->groupEnd();
     }
 
     /**
@@ -608,7 +788,7 @@ class AppraisalEvaluation extends BaseController
         }
 
         if ($appraisal->status === M_Appraisal::STATUS_FINAL) {
-            return redirect()->to(base_url('penilaian/complete/' . $id));
+            return redirect()->to(base_url('sas/penilaian/complete/' . $id));
         }
 
         $empId = $this->getCurrentEmployeeId();
@@ -629,10 +809,10 @@ class AppraisalEvaluation extends BaseController
         if (($empId === (int) $appraisal->md_employee_id || $isDuta) && ! $isAdmin) {
             $stage = $this->resolveCycleStage($cycle);
             if ($stage < 4) {
-                return redirect()->to(base_url('sas/penilaian'))->with('error', 'Form penilaian belum dapat diakses sebelum tahap pembacaan karyawan dimulai.');
+                return redirect()->to(base_url('sas/penilaian'))->with('appraisal_toast_error', 'Form penilaian belum dapat diakses sebelum tahap pembacaan karyawan dimulai.');
             }
             if (! in_array($appraisal->status, [M_Appraisal::STATUS_SUBMIT_REVIEW, M_Appraisal::STATUS_FINAL], true)) {
-                return redirect()->to(base_url('sas/penilaian'))->with('error', 'Penilaian kinerja belum siap untuk dibaca.');
+                return redirect()->to(base_url('sas/penilaian'))->with('appraisal_toast_error', 'Penilaian kinerja belum siap untuk dibaca.');
             }
         }
 
@@ -675,11 +855,17 @@ class AppraisalEvaluation extends BaseController
             }
         }
 
+        if ($mode === 'VIEW') {
+            return redirect()->to(base_url('sas/penilaian/complete/' . $id));
+        }
+
         $dutaName = null;
         if ($isDuta) {
             $userRow  = $this->db->table('sys_user')->select('name')->where('sys_user_id', $userId)->get()->getRow();
             $dutaName = $userRow->name ?? null;
         }
+
+        $attPerms = $this->resolveAttachmentPermissions($appraisal, $cycle, $empId, $userId, $isAdmin);
 
         $data = [
             'appraisal_id'           => (int) $id,
@@ -694,9 +880,38 @@ class AppraisalEvaluation extends BaseController
             'user_mode'              => $mode,
             'is_duta_acknowledgment' => $isDuta,
             'duta_name'              => $dutaName,
+            'can_edit_attachment'    => $attPerms['can_edit_attachment'],
+            'can_view_attachment'    => $attPerms['can_view_attachment'],
         ];
 
         return $this->template->render('masterdata/appraisal-filling/form_appraisal_filling', $data);
+    }
+
+    /**
+     * Resolve attachment button permissions (1-to-1 with AppraisalAttachment controller):
+     * - Edit (upload/delete): actual Evaluator OR HR Admin (W_Emp_Admin), while status === PENILAIAN and cycle is OPEN (< Stage 6).
+     * - View (readonly): actual Evaluator, actual Reviewer, HR Admin (W_Emp_Admin), or All-Data (W_Emp_All_Data).
+     * - Appraised Employee / Duta: always hidden.
+     */
+    protected function resolveAttachmentPermissions($appraisal, $cycle, int $empId, int $userId, bool $isAdmin): array
+    {
+        $isAllData         = $userId > 0 && (bool) $this->access->getUserRoleName($userId, 'W_Emp_All_Data');
+        $isActualEvaluator = $empId > 0 && $empId === (int) $appraisal->snapshot_evaluator_id;
+        $isActualReviewer  = $empId > 0 && $empId === (int) $appraisal->snapshot_reviewer_id;
+        $cycleStage        = $this->resolveCycleStage($cycle);
+        $isCycleOpen       = $cycle && $cycle->status === M_AppraisalCycle::STATUS_OPEN && $cycleStage < 6;
+
+        $canEdit = ($isActualEvaluator || $isAdmin)
+            && $appraisal->status === M_Appraisal::STATUS_PENILAIAN
+            && $isCycleOpen;
+
+        $canView = ! $canEdit
+            && ($isActualEvaluator || $isActualReviewer || $isAdmin || $isAllData);
+
+        return [
+            'can_edit_attachment' => $canEdit,
+            'can_view_attachment' => $canView,
+        ];
     }
 
     /**
@@ -776,6 +991,8 @@ class AppraisalEvaluation extends BaseController
             $dutaName = $userRow->name ?? null;
         }
 
+        $attPerms = $this->resolveAttachmentPermissions($appraisal, $cycle, $empId, $userId, $isAdmin);
+
         return [
             'appraisal_id'           => (int) $id,
             'appraisal'              => $appraisal,
@@ -789,6 +1006,8 @@ class AppraisalEvaluation extends BaseController
             'user_mode'              => $mode,
             'is_duta_acknowledgment' => $isDuta,
             'duta_name'              => $dutaName,
+            'can_edit_attachment'    => $attPerms['can_edit_attachment'],
+            'can_view_attachment'    => $attPerms['can_view_attachment'],
         ];
     }
 
@@ -834,7 +1053,7 @@ class AppraisalEvaluation extends BaseController
         if (($empId === (int) $appraisal->md_employee_id || $isDuta) && ! $isAdmin) {
             $stage = $this->resolveCycleStage($cycle);
             if ($stage < 4) {
-                return redirect()->to(base_url('sas/penilaian'))->with('error', 'Rapor kinerja belum dapat diakses sebelum tahap pembacaan karyawan dimulai.');
+                return redirect()->to(base_url('sas/penilaian'))->with('appraisal_toast_error', 'Rapor kinerja belum dapat diakses sebelum tahap pembacaan karyawan dimulai.');
             }
         }
 
@@ -866,6 +1085,8 @@ class AppraisalEvaluation extends BaseController
             $dutaAckName = $ackLog->actor_name ?? 'Duta';
         }
 
+        $attPerms = $this->resolveAttachmentPermissions($appraisal, $cycle, $empId, $userId, $isAdmin);
+
         $data = [
             'appraisal_id'         => (int) $id,
             'appraisal'            => $appraisal,
@@ -876,6 +1097,8 @@ class AppraisalEvaluation extends BaseController
             'template_snapshot'    => $snapshot,
             'responses_by_item_id' => $responsesByItemId,
             'duta_ack_name'        => $dutaAckName,
+            'can_edit_attachment'  => $attPerms['can_edit_attachment'],
+            'can_view_attachment'  => $attPerms['can_view_attachment'],
         ];
 
         helper('appraisal_view');
@@ -1050,6 +1273,7 @@ class AppraisalEvaluation extends BaseController
                 'is_hr_intervened'     => $isHrIntervened,
                 'evaluator_comment'    => $appraisal->evaluator_comment ?? '',
                 'development_plan'     => $appraisal->development_plan ?? '',
+                'pass_to'              => $appraisal->pass_to ?? '',
                 'reviewer_comment'     => $appraisal->reviewer_comment ?? '',
             ];
 
@@ -1113,7 +1337,7 @@ class AppraisalEvaluation extends BaseController
 
                     if ($hasKeyActions) {
                         foreach ($actions as $aIdx => $actionText) {
-                            $evalActScore = 3.00;
+                            $evalActScore = 0.00;
                             if (isset($evalActionScores[$aIdx]) && $evalActionScores[$aIdx] !== '') {
                                 $evalActScore = (float) $evalActionScores[$aIdx];
                             } elseif (isset($evalActionScores[(string) $aIdx]) && $evalActionScores[(string) $aIdx] !== '') {
@@ -1164,13 +1388,13 @@ class AppraisalEvaluation extends BaseController
                             ];
                         }
 
-                        $evalAvg     = $totalActions > 0 ? ($evalActionSum / $totalActions) : 3.00;
-                        $reviewerAvg = $totalActions > 0 ? ($reviewerActionSum / $totalActions) : 3.00;
-                        $hrAvg       = $totalActions > 0 ? ($hrActionSum / $totalActions) : 3.00;
+                        $evalAvg     = $totalActions > 0 ? ($evalActionSum / $totalActions) : 0.00;
+                        $reviewerAvg = $totalActions > 0 ? ($reviewerActionSum / $totalActions) : 0.00;
+                        $hrAvg       = $totalActions > 0 ? ($hrActionSum / $totalActions) : 0.00;
                     } else {
                         $evalAvg      = (isset($evalPayload['score']) && $evalPayload['score'] !== '')
                             ? (float) $evalPayload['score']
-                            : (($resp && $resp->score !== null) ? (float) $resp->score : 3.00);
+                            : (($resp && $resp->score !== null) ? (float) $resp->score : 0.00);
                         $reviewerAvg  = $evalAvg;
                         $isOverridden = false;
                         if ($isReviewerReviewed && isset($reviewerPayload['score']) && $reviewerPayload['score'] !== '') {
@@ -1319,11 +1543,11 @@ class AppraisalEvaluation extends BaseController
             ];
         }
 
-        $evalFinalOverall = $evalTotalWeight > 0 ? ($evalTotalWeightedScore / $evalTotalWeight) : 3.00;
+        $evalFinalOverall = $evalTotalWeight > 0 ? ($evalTotalWeightedScore / $evalTotalWeight) : 0.00;
         $evalFinalOverall = max(0.00, min(4.00, round($evalFinalOverall, 2)));
 
         if ($isReviewerReviewed) {
-            $reviewerFinalOverall = $reviewerTotalWeight > 0 ? ($reviewerTotalWeightedScore / $reviewerTotalWeight) : 3.00;
+            $reviewerFinalOverall = $reviewerTotalWeight > 0 ? ($reviewerTotalWeightedScore / $reviewerTotalWeight) : 0.00;
             if (! $isHrIntervened && $appraisal->final_score !== null && !empty($appraisal->reviewer_reviewed_at) && (float) $appraisal->final_score > 0) {
                 $reviewerFinalOverall = (float) $appraisal->final_score;
             }
@@ -1335,7 +1559,7 @@ class AppraisalEvaluation extends BaseController
         }
 
         if ($isHrIntervened) {
-            $hrFinalOverall = $hrTotalWeight > 0 ? ($hrTotalWeightedScore / $hrTotalWeight) : 3.00;
+            $hrFinalOverall = $hrTotalWeight > 0 ? ($hrTotalWeightedScore / $hrTotalWeight) : 0.00;
             if ($appraisal->final_score !== null && (float) $appraisal->final_score > 0) {
                 $hrFinalOverall = (float) $appraisal->final_score;
             }
@@ -1382,10 +1606,77 @@ class AppraisalEvaluation extends BaseController
             'has_override'           => $hasOverride,
             'evaluator_comment'      => $appraisal->evaluator_comment ?? '',
             'development_plan'       => $appraisal->development_plan ?? '',
+            'pass_to'                => $appraisal->pass_to ?? '',
             'reviewer_comment'       => $appraisal->reviewer_comment ?? '',
         ];
 
         return view('masterdata/appraisal-reusable/modal_score_comparison_content', $viewData);
+    }
+
+    /**
+     * GET /penilaian/attendanceSummary/(:num)
+     * Call a wrapper function of attendance summary (submenu of 'Laporan Kehadiran (Rekap))
+     */
+    public function attendanceSummary($id = null){
+        $formData = $this->getAppraisalFormData((int) $id);
+        if(!$formData){
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Akses ditolak atau form penilaian tidak ditemukan.'
+            ]);
+        }
+
+        $appraisal = $formData['appraisal'];
+        $employee = $formData['employee'];
+        $cycle = $formData['cycle'];
+        $employeeId = (int) ($appraisal->md_employee_id ?? $employee['md_employee_id'] ?? 0);
+        
+        $empPayload = [
+            'fullname' => $employee['name'] ?? "-",
+            'nik' => $employee['nik'] ?? "-",
+            'position' => $employee['position_name'] ?? "-",
+            'division' => $employee['division_name'] ?? "-",
+        ];
+
+        if(empty($cycle->attendance_start_date) || empty($cycle->attendance_end_date)){
+            return $this->response->setJSON([
+                'success' => true,
+                'employee' => $empPayload,
+                'period_label' => '-',
+                'export_url' => null,
+                'months' => [],
+                'rows' => []
+            ]);
+        }
+        $attService = new \App\Services\AttendanceServices((int) ($this->access->getSessionUser() ?? 0), $employeeId);
+        $summary = $attService->getSummaryMatrix([$employeeId], $cycle->attendance_start_date, $cycle->attendance_end_date);
+        $empMatrix = $summary['matrix'][$employeeId] ?? [];
+
+        $rows = [];
+        foreach ($summary['categories'] as $cat){
+            $values = [];
+            $total = 0;
+            foreach ($summary['months'] as $m){
+                $v = $empMatrix[$m['key']][$cat['key']] ?? 0;
+                $values[$m['key']] = $v;
+                $total += $v;
+            }
+            $rows[] = [
+                'group' => $cat['group'],
+                'key' => $cat['key'],
+                'label' => $cat['label'],
+                'values' => $values,
+                'total' => $total
+            ];
+        }
+        return $this->response->setJSON([
+            'success'      => true,
+            'employee'     => $empPayload,
+            'period_label' => $summary['period_label'],
+            'export_url'   => null,
+            'months'       => $summary['months'],
+            'rows'         => $rows,
+        ]);
     }
 
     /**
@@ -1408,7 +1699,7 @@ class AppraisalEvaluation extends BaseController
             $cycle = $this->cycleModel->find($appraisal->md_appraisal_cycle_id);
             $stage = $this->resolveCycleStage($cycle);
             if ($stage < 4 || ! in_array($appraisal->status, [M_Appraisal::STATUS_SUBMIT_REVIEW, M_Appraisal::STATUS_FINAL], true)) {
-                return redirect()->to(base_url('sas/penilaian'))->with('error', 'Laporan penilaian belum dapat diunduh sebelum tahap pembacaan karyawan dimulai.');
+                return redirect()->to(base_url('sas/penilaian'))->with('appraisal_toast_error', 'Laporan penilaian belum dapat diunduh sebelum tahap pembacaan karyawan dimulai.');
             }
         }
 
@@ -1465,9 +1756,9 @@ class AppraisalEvaluation extends BaseController
             ->where('isactive', 'Y')
             ->where('md_appraisal_id <=', $appraisal->md_appraisal_id)
             ->countAllResults();
-        $noUrut = sprintf("%04d", max(1, (int) $urutan));
+        $noUrut = sprintf("%03d", max(1, (int) $urutan));
 
-        // Format: PA/Tahun/Semester/No Urut (Contoh: PA/2026/1/0001)
+        // Format: PA/Tahun/Semester/No Urut (Contoh: PA/2026/1/001)
         $docNo = 'PA/' . $createdYear . '/' . $semesterVal . '/' . $noUrut;
 
         $empAckDate      = !empty($appraisal->employee_acknowledged_at) ? date('d/m/Y H:i', strtotime($appraisal->employee_acknowledged_at)) . ' WIB' : null;
@@ -1509,19 +1800,25 @@ class AppraisalEvaluation extends BaseController
             'reviewerDateStr'      => $reviewerDateStr,
         ];
 
+        $safeDocNo = preg_replace('/[^A-Za-z0-9]+/', '_', trim((string) $docNo));
+        $safeNik   = preg_replace('/[^A-Za-z0-9]+/', '_', trim((string) ($employee['nik'] ?? '')));
+        $safeName  = preg_replace('/[^A-Za-z0-9]+/', '_', trim((string) ($employee['name'] ?? '')));
+        $filenameParts = array_filter([$safeDocNo, $safeNik, $safeName], static fn($v) => $v !== '' && $v !== '_');
+        $pdfFilename   = trim(implode('_', $filenameParts), '_') . '.pdf';
+
         if ($isOperator) {
             $html = view('masterdata/appraisal-pdf/pdf_operator', $viewData);
             $pdf->writeHTML($html, true, false, true, false, '');
 
             $this->response->setContentType('application/pdf');
-            return $pdf->Output('laporan-penilaian-operator-' . $id . '.pdf', 'I');
+            return $pdf->Output($pdfFilename, 'I');
         }
 
         $html = view('masterdata/appraisal-pdf/pdf_staff', $viewData);
         $pdf->writeHTML($html, true, false, true, false, '');
 
         $this->response->setContentType('application/pdf');
-        return $pdf->Output('laporan-penilaian-' . $id . '.pdf', 'I');
+        return $pdf->Output($pdfFilename, 'I');
     }
 
     /**
@@ -1550,12 +1847,16 @@ class AppraisalEvaluation extends BaseController
 
                     $formData = $this->getAppraisalFormData($id, $this->request->getGet('mode'));
 
-                    $result = [
-                        'header' => $this->field->store($fieldHeader),
-                        'html'   => $formData ? view('masterdata/appraisal-filling/form_appraisal_filling_inner', $formData) : '',
-                    ];
+                    if (! $formData) {
+                        $response = message('error', false, 'Form penilaian belum dapat diakses sebelum tahap pembacaan karyawan dimulai.');
+                    } else {
+                        $result = [
+                            'header' => $this->field->store($fieldHeader),
+                            'html'   => view('masterdata/appraisal-filling/form_appraisal_filling_inner', $formData),
+                        ];
 
-                    $response = message('success', true, $result);
+                        $response = message('success', true, $result);
+                    }
                 } else {
                     $response = message('error', false, 'Data penilaian tidak ditemukan.');
                 }
@@ -1658,9 +1959,11 @@ class AppraisalEvaluation extends BaseController
             if ($userMode === 'EVALUATOR') {
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
                 $developmentPlan  = isset($post['development_plan']) ? trim($post['development_plan']) : $appraisal->development_plan;
+                $passTo           = isset($post['pass_to']) ? trim($post['pass_to']) : $appraisal->pass_to;
 
                 $appraisal->evaluator_comment = $evaluatorComment;
                 $appraisal->development_plan  = $developmentPlan;
+                $appraisal->pass_to           = $passTo;
                 $appraisal->updated_by        = $userId;
                 $this->model->save($appraisal);
 
@@ -1671,16 +1974,18 @@ class AppraisalEvaluation extends BaseController
                 }
 
                 if ($actionType === 'submit') {
-                    $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan);
+                    $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan, $passTo);
                 }
 
             } elseif ($userMode === 'REVIEWER') {
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
                 $developmentPlan  = isset($post['development_plan']) ? trim($post['development_plan']) : $appraisal->development_plan;
+                $passTo           = isset($post['pass_to']) ? trim($post['pass_to']) : $appraisal->pass_to;
                 $reviewerComment  = isset($post['reviewer_comment']) ? trim($post['reviewer_comment']) : $appraisal->reviewer_comment;
 
                 $appraisal->evaluator_comment = $evaluatorComment;
                 $appraisal->development_plan  = $developmentPlan;
+                $appraisal->pass_to           = $passTo;
                 $appraisal->reviewer_comment  = $reviewerComment;
                 $appraisal->updated_by        = $userId;
                 $this->model->save($appraisal);
@@ -1705,14 +2010,16 @@ class AppraisalEvaluation extends BaseController
                     $this->model->save($appraisal);
                 }
             } elseif ($userMode === 'HR') {
-                // Intervensi HR mode: HR can edit responses, evaluator comment, development plan, or finalize
+                // Intervensi HR mode: HR can edit responses, evaluator comment, development plan, pass_to, or finalize
                 $evaluatorComment = isset($post['evaluator_comment']) ? trim($post['evaluator_comment']) : $appraisal->evaluator_comment;
                 $developmentPlan  = isset($post['development_plan']) ? trim($post['development_plan']) : $appraisal->development_plan;
+                $passTo           = isset($post['pass_to']) ? trim($post['pass_to']) : $appraisal->pass_to;
                 $reviewerComment  = isset($post['reviewer_comment']) ? trim($post['reviewer_comment']) : $appraisal->reviewer_comment;
                 $employeeComment  = isset($post['employee_comment']) ? trim($post['employee_comment']) : $appraisal->employee_comment;
 
                 $appraisal->evaluator_comment = $evaluatorComment;
                 $appraisal->development_plan  = $developmentPlan;
+                $appraisal->pass_to           = $passTo;
                 $appraisal->reviewer_comment  = $reviewerComment;
                 if ($employeeComment !== null) {
                     $appraisal->employee_comment = $employeeComment;
@@ -1802,6 +2109,9 @@ class AppraisalEvaluation extends BaseController
             if (isset($post['development_plan'])) {
                 $appraisal->development_plan = $post['development_plan'];
             }
+            if (isset($post['pass_to'])) {
+                $appraisal->pass_to = $post['pass_to'];
+            }
             if (isset($post['reviewer_comment'])) {
                 $appraisal->reviewer_comment = $post['reviewer_comment'];
             }
@@ -1877,9 +2187,10 @@ class AppraisalEvaluation extends BaseController
 
             $evaluatorComment = $post['evaluator_comment'] ?? $appraisal->evaluator_comment;
             $developmentPlan  = $post['development_plan'] ?? $appraisal->development_plan;
+            $passTo           = $post['pass_to'] ?? $appraisal->pass_to;
 
             // Transition status via workflow service
-            $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan);
+            $this->workflowService->submitByEvaluator($appraisalId, $userId, $evaluatorComment, $developmentPlan, $passTo);
 
             return $this->response->setJSON(message('success', true, 'Evaluasi kinerja berhasil disubmit!'));
         } catch (Exception $e) {
@@ -1887,11 +2198,17 @@ class AppraisalEvaluation extends BaseController
         }
     }
 
-    protected function renderStageProgress(string $status, array $row = []): string
+    protected function renderStageProgress(string $status, array $row = [], bool $isDraft = false): string
     {
         $cycleStage = M_Appraisal::resolveCycleStageFromRow($row);
+        $label      = esc(M_Appraisal::getStageDisplayLabel($status, $cycleStage));
 
-        return esc(M_Appraisal::getStageDisplayLabel($status, $cycleStage));
+        if ($isDraft) {
+            $label .= ' <span class="atl-draft-pill" data-draft="1" title="Draft tersimpan, belum disubmit">'
+                . '<i class="fas fa-pen" aria-hidden="true"></i> Pengisian</span>';
+        }
+
+        return $label;
     }
 
     protected function renderStatusBadge(string $status): string

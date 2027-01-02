@@ -49,6 +49,7 @@ class AppraisalWorkflow extends BaseController
         $post             = $this->request->getPost();
         $evaluatorComment = $post['evaluator_comment'] ?? null;
         $developmentPlan  = $post['development_plan'] ?? null;
+        $passTo           = $post['pass_to'] ?? null;
 
         try {
             $appraisal = $this->model->find((int) $id);
@@ -72,7 +73,7 @@ class AppraisalWorkflow extends BaseController
                 $this->scoringService->saveResponses((int) $id, $responseList, $userId, 'EVALUATOR');
             }
 
-            $appraisal = $this->workflowService->submitByEvaluator((int) $id, $userId, $evaluatorComment, $developmentPlan);
+            $appraisal = $this->workflowService->submitByEvaluator((int) $id, $userId, $evaluatorComment, $developmentPlan, $passTo);
 
             return $this->response->setJSON(message('success', true, 'Evaluasi berhasil disubmit ke tahapan berikutnya.', $appraisal));
         } catch (\Throwable $e) {
@@ -184,8 +185,7 @@ class AppraisalWorkflow extends BaseController
             }
             $role         = $this->access->getRole();
             $roleName     = $role ? $role->getName() : '';
-            $isAdmin      = (bool) $this->access->getUserRoleName($userId, 'W_Emp_All_Data')
-                || (bool) $this->access->getUserRoleName($userId, 'W_Emp_Admin')
+            $isAdmin      = (bool) $this->access->getUserRoleName($userId, 'W_Emp_Admin')
                 || in_array($roleName, ['Admin', 'Super HRD', 'DEVELOPER', 'ADMINISTRATOR'], true);
 
             $isParticipant = $currentEmpId > 0 && in_array($currentEmpId, [
@@ -221,7 +221,7 @@ class AppraisalWorkflow extends BaseController
         $currentEmpId = (int) ($this->session->get('md_employee_id') ?? 0);
         $role         = $this->access->getRole();
         $roleName     = $role ? $role->getName() : '';
-        $isAdmin      = $this->access->getUserRoleName($userId, 'W_Emp_All_Data')
+        $isAdmin      = (bool) $this->access->getUserRoleName($userId, 'W_Emp_Admin')
             || in_array($roleName, ['Admin', 'Super HRD', 'DEVELOPER', 'ADMINISTRATOR'], true);
 
         if ($isAdmin) {

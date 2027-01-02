@@ -26,6 +26,7 @@ class M_Appraisal extends Model
         'evaluator_comment',
         'reviewer_comment',
         'development_plan',
+        'pass_to',
         'employee_comment',
         'status',
         'evaluator_submitted_at',

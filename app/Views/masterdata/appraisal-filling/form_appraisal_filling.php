@@ -7,7 +7,10 @@
 </div>
 
 <?= $this->include('Views/masterdata/appraisal-reusable/modal_audit_log') ?>
+<?= $this->include('Views/masterdata/appraisal-reusable/modal_attendance_summary') ?>
+<?= $this->include('Views/masterdata/appraisal-reusable/modal_attachment') ?>
 
+<script src="<?= base_url('custom/js/appraisal-attachment-modal.js') ?>"></script>
 <script src="<?= base_url('custom/js/appraisal-filling.js') ?>"></script>
 <script>
 (function () {

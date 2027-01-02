@@ -5469,6 +5469,17 @@ function putFieldData(form, data, status = null) {
                 .find("input:text[name=" + fieldName + "]")
                 .not(".line")
                 .val(moment(label).format("DD-MMM-Y"));
+          } else if (className.includes("datepicker-year")) {
+            if (label !== null && label !== "" && moment(label).isValid()) {
+              let formatted = moment(label).format("MMM-YYYY");
+              let $el = form
+                .find("input:text[name=" + fieldName + "]")
+                .not(".line");
+              $el.val(formatted);
+              if (typeof $el.datepicker === "function") {
+                $el.datepicker("update", formatted);
+              }
+            }
           } else if (className.includes("rupiah")) {
             form
               .find("input:text[name=" + fieldName + "]")

@@ -169,8 +169,23 @@ if (! function_exists('appraisal_rating_meta')) {
      */
     function appraisal_rating_meta(?float $score, bool $isOperator = false, ?array $ratingScale = null): array
     {
-        if ($score === null) {
-            return ['label' => 'Belum Dinilai', 'class' => 'r-muted', 'text_class' => 'text-muted', 'key' => null];
+        // Colors come from the 5-tier strict palette (Config\ScoreTiers).
+        // Legacy key -> tier: sangat_baik=high, baik=med_high, cukup=med_low, kurang=low, null=zero.
+        $makeMeta = static function (string $label, ?string $key): array {
+            $tier = \Config\ScoreTiers::LEGACY_MAP[$key ?? ''] ?? 'zero';
+            $t    = \Config\ScoreTiers::get($tier);
+            return [
+                'label'      => $label,
+                'tier'       => $tier,
+                'class'      => 'score-pill--' . $tier,
+                'text_class' => 'score-text--' . $tier,
+                'pill_style' => 'background:' . $t['light']['bg'] . ';color:' . $t['light']['text'] . ';border:1px solid ' . $t['light']['border'] . ';',
+                'key'        => $key,
+            ];
+        };
+
+        if ($score === null || is_nan($score) || $score <= 0) {
+            return $makeMeta('Belum Dinilai', null);
         }
 
         if (! $isOperator && ! empty($ratingScale) && is_array($ratingScale)) {
@@ -182,15 +197,15 @@ if (! function_exists('appraisal_rating_meta')) {
                 if ($score >= $min && $score <= $max && $label !== '') {
                     $norm = strtolower($label);
                     if (strpos($norm, 'sangat') !== false) {
-                        return ['label' => $label, 'class' => 'r-great', 'text_class' => 'text-success', 'key' => 'sangat_baik'];
+                        return $makeMeta($label, 'sangat_baik');
                     }
                     if (strpos($norm, 'baik') !== false) {
-                        return ['label' => $label, 'class' => 'r-good', 'text_class' => 'text-primary', 'key' => 'baik'];
+                        return $makeMeta($label, 'baik');
                     }
                     if (strpos($norm, 'cukup') !== false) {
-                        return ['label' => $label, 'class' => 'r-fair', 'text_class' => 'text-warning', 'key' => 'cukup'];
+                        return $makeMeta($label, 'cukup');
                     }
-                    return ['label' => $label, 'class' => 'r-low', 'text_class' => 'text-danger', 'key' => 'kurang'];
+                    return $makeMeta($label, 'kurang');
                 }
             }
         }
@@ -198,27 +213,27 @@ if (! function_exists('appraisal_rating_meta')) {
         if ($isOperator) {
             $finalScoreInt = (int) round($score);
             if ($finalScoreInt >= 13 && $finalScoreInt <= 15) {
-                return ['label' => 'Sangat Baik', 'class' => 'r-great', 'text_class' => 'text-success', 'key' => 'sangat_baik'];
+                return $makeMeta('Sangat Baik', 'sangat_baik');
             }
             if ($finalScoreInt >= 8 && $finalScoreInt <= 12) {
-                return ['label' => 'Baik', 'class' => 'r-good', 'text_class' => 'text-primary', 'key' => 'baik'];
+                return $makeMeta('Baik', 'baik');
             }
             if ($finalScoreInt >= 5 && $finalScoreInt <= 7) {
-                return ['label' => 'Kurang', 'class' => 'r-low', 'text_class' => 'text-danger', 'key' => 'kurang'];
+                return $makeMeta('Kurang', 'kurang');
             }
-            return ['label' => '-', 'class' => 'r-muted', 'text_class' => 'text-muted', 'key' => null];
+            return $makeMeta('-', null);
         }
 
         if ($score >= 3.50) {
-            return ['label' => 'Sangat Baik', 'class' => 'r-great', 'text_class' => 'text-success', 'key' => 'sangat_baik'];
+            return $makeMeta('Sangat Baik', 'sangat_baik');
         }
         if ($score >= 2.75) {
-            return ['label' => 'Baik', 'class' => 'r-good', 'text_class' => 'text-primary', 'key' => 'baik'];
+            return $makeMeta('Baik', 'baik');
         }
         if ($score >= 2.00) {
-            return ['label' => 'Cukup', 'class' => 'r-fair', 'text_class' => 'text-warning', 'key' => 'cukup'];
+            return $makeMeta('Cukup', 'cukup');
         }
-        return ['label' => 'Kurang', 'class' => 'r-low', 'text_class' => 'text-danger', 'key' => 'kurang'];
+        return $makeMeta('Kurang', 'kurang');
     }
 }
 
@@ -342,8 +357,8 @@ if (! function_exists('appraisal_extract_complete_summary')) {
 
                     if (! empty($actions)) {
                         foreach ($actions as $aIdx => $actionText) {
-                            $s = $savedActionScores[$aIdx] ?? $savedActionScores[(string) $aIdx] ?? $savedItemScore ?? 3.00;
-                            $s = max(1.00, min(4.00, round(((float) $s) / 0.05) * 0.05));
+                            $s = $savedActionScores[$aIdx] ?? $savedActionScores[(string) $aIdx] ?? $savedItemScore ?? 0.00;
+                            $s = max(0.00, min(4.00, round(((float) $s) / 0.05) * 0.05));
                             if ($s >= 3.99) {
                                 $itemsNilai4[] = $cleanText($actionText);
                             } elseif ($s <= 1.01) {
@@ -351,7 +366,7 @@ if (! function_exists('appraisal_extract_complete_summary')) {
                             }
                         }
                     } else {
-                        $s     = max(1.00, min(4.00, round(((float) ($savedItemScore ?? 3.00)) / 0.05) * 0.05));
+                        $s     = max(0.00, min(4.00, round(((float) ($savedItemScore ?? 0.00)) / 0.05) * 0.05));
                         $title = (string) ($item['kompetensi'] ?? '');
                         if ($s >= 3.99 && $title !== '') {
                             $itemsNilai4[] = $cleanText($title);
@@ -368,5 +383,84 @@ if (! function_exists('appraisal_extract_complete_summary')) {
             'itemsNilai1'             => $itemsNilai1,
             'itemsKompetensiTambahan' => $itemsKompetensiTambahan,
         ];
+    }
+}
+
+if (! function_exists('appraisal_render_delta')) {
+    /**
+     * Render directional delta badge (↑X.XX / ↓X.XX / -) comparing score against baseScore.
+     */
+    function appraisal_render_delta(?float $score, ?float $baseScore, int $decimals = 2, bool $showFlat = true): string
+    {
+        if ($score === null || $baseScore === null) {
+            return '';
+        }
+
+        $diff = round($score - $baseScore, $decimals);
+
+        if ($diff > 0) {
+            $mag = number_format(abs($diff), $decimals);
+            return '<span class="ap-delta is-up" aria-label="Naik ' . $mag . '">&uarr;' . $mag . '</span>';
+        }
+
+        if ($diff < 0) {
+            $mag = number_format(abs($diff), $decimals);
+            return '<span class="ap-delta is-down" aria-label="Turun ' . $mag . '">&darr;' . $mag . '</span>';
+        }
+
+        if (! $showFlat) {
+            return '';
+        }
+
+        return '<span class="ap-delta is-flat" aria-label="Tidak berubah">-</span>';
+    }
+}
+
+if (! function_exists('appraisal_render_compare_score')) {
+    /**
+     * Render a comparison score cell with neutral tabular score + inline directional delta.
+     */
+    function appraisal_render_compare_score(?float $score, ?float $baseScore, int $decimals = 2): string
+    {
+        if ($score === null) {
+            return '<span class="ap-compare-empty">-</span>';
+        }
+
+        $val   = number_format($score, $decimals);
+        $tier  = appraisal_rating_meta($score, false)['tier'];
+        $delta = appraisal_render_delta($score, $baseScore, $decimals, true);
+        $dot   = '<span class="score-dot score-solid--' . esc($tier) . '" aria-hidden="true"></span>';
+
+        return '<span class="ap-compare-cell"><span class="ap-compare-val">' . $dot . $val . '</span>' . $delta . '</span>';
+    }
+}
+
+if (! function_exists('appraisal_operator_item_tier')) {
+    /**
+     * Resolve tier key for an individual Operator aspect score (1=Kurang, 2=Baik, 3=Sangat Baik).
+     */
+    function appraisal_operator_item_tier(?float $score): string
+    {
+        if ($score === null || $score <= 0) {
+            return 'zero';
+        }
+        $sInt = (int) round($score);
+        if ($sInt >= 3) {
+            return 'high';
+        }
+        if ($sInt >= 2) {
+            return 'med_high';
+        }
+        return 'low';
+    }
+}
+
+if (! function_exists('appraisal_operator_item_tier_class')) {
+    /**
+     * Resolve score-pill--* class for an individual Operator aspect score.
+     */
+    function appraisal_operator_item_tier_class(?float $score): string
+    {
+        return 'score-pill--' . appraisal_operator_item_tier($score);
     }
 }

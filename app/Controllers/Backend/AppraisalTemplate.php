@@ -56,39 +56,53 @@ class AppraisalTemplate extends BaseController
                 $search = $this->model->column_search;
 
                 // Process Filter Array from Form
-                $where      = [];
-                $formFilter = $this->request->getPost('form') ?? [];
+                $where       = [];
+                $scopeValues = [];
+                $formFilter  = $this->request->getPost('form') ?? [];
 
-                foreach ($formFilter as $row) {
-                    $name  = $row['name']  ?? null;
-                    $value = $row['value'] ?? null;
+                $scopeMap = [
+                    'md_branch_id'    => ['md_template_branch',    'md_branch_id'],
+                    'md_division_id'  => ['md_template_division',  'md_division_id'],
+                    'md_levelling_id' => ['md_template_levelling', 'md_levelling_id'],
+                    'md_position_id'  => ['md_template_position',  'md_position_id'],
+                ];
 
-                    if ($value === '' || $value === null || $value === '0') {
-                        continue;
-                    }
+                if (is_array($formFilter)) {
+                    foreach ($formFilter as $row) {
+                        $name  = $row['name']  ?? null;
+                        $value = $row['value'] ?? null;
 
-                    $scopeMap = [
-                        'md_branch_id'    => ['md_template_branch',    'md_branch_id'],
-                        'md_division_id'  => ['md_template_division',  'md_division_id'],
-                        'md_levelling_id' => ['md_template_levelling', 'md_levelling_id'],
-                        'md_position_id'  => ['md_template_position',  'md_position_id'],
-                    ];
-                    if (isset($scopeMap[$name])) {
-                        [$scopeTable, $fk] = $scopeMap[$name];
-                        $val               = (int) $value;
-                        $where[]           = "EXISTS (SELECT 1 FROM {$scopeTable} f WHERE f.md_appraisal_template_id = md_appraisal_template.md_appraisal_template_id AND f.{$fk} = {$val} AND f.isactive = 'Y')";
-                    }
-                    if ($name === 'status') {
-                        $statusMap = [
-                            $this->DOCSTATUS_Drafted   => [M_AppraisalTemplate::STATUS_DRAFT, $this->DOCSTATUS_Drafted, 'DRAFT'],
-                            $this->DOCSTATUS_Completed => [M_AppraisalTemplate::STATUS_PUBLISHED, $this->DOCSTATUS_Completed, 'PUBLISHED'],
-                            $this->DOCSTATUS_Voided    => [M_AppraisalTemplate::STATUS_ARCHIVED, $this->DOCSTATUS_Voided, 'ARCHIVED'],
-                        ];
-                        if (isset($statusMap[$value])) {
-                            $where['md_appraisal_template.status'] = $statusMap[$value];
-                        } else {
-                            $where['md_appraisal_template.status'] = $value;
+                        if ($value === '' || $value === null || $value === '0') {
+                            continue;
                         }
+
+                        if (isset($scopeMap[$name])) {
+                            $val = (int) $value;
+                            if ($val > 0) {
+                                $scopeValues[$name][] = $val;
+                            }
+                        }
+                        if ($name === 'status') {
+                            $statusMap = [
+                                $this->DOCSTATUS_Drafted   => [M_AppraisalTemplate::STATUS_DRAFT, $this->DOCSTATUS_Drafted, 'DRAFT'],
+                                $this->DOCSTATUS_Completed => [M_AppraisalTemplate::STATUS_PUBLISHED, $this->DOCSTATUS_Completed, 'PUBLISHED'],
+                                $this->DOCSTATUS_Voided    => [M_AppraisalTemplate::STATUS_ARCHIVED, $this->DOCSTATUS_Voided, 'ARCHIVED'],
+                            ];
+                            if (isset($statusMap[$value])) {
+                                $where['md_appraisal_template.status'] = $statusMap[$value];
+                            } else {
+                                $where['md_appraisal_template.status'] = $value;
+                            }
+                        }
+                    }
+                }
+
+                foreach ($scopeValues as $name => $vals) {
+                    $ids = array_values(array_unique($vals));
+                    if (! empty($ids)) {
+                        [$scopeTable, $fk] = $scopeMap[$name];
+                        $inList            = implode(',', $ids);
+                        $where[]           = "EXISTS (SELECT 1 FROM {$scopeTable} f WHERE f.md_appraisal_template_id = md_appraisal_template.md_appraisal_template_id AND f.{$fk} IN ({$inList}) AND f.isactive = 'Y')";
                     }
                 }
 
@@ -104,7 +118,7 @@ class AppraisalTemplate extends BaseController
 
                 foreach ($where as $key => $val) {
                     if (is_numeric($key)) {
-                        $builder->where($val);
+                        $builder->where($val, null, false);
                     } elseif (is_array($val)) {
                         $builder->whereIn($key, $val);
                     } else {
@@ -703,6 +717,36 @@ class AppraisalTemplate extends BaseController
                 'sections' => $sections,
             ];
 
+            // Pre-seed simulated responses so preview immediately renders a live colored predicate (Baik)
+            $simulatedResponses = [];
+            $isOperatorPreview  = ($targetGroup === 'OPERATOR');
+            foreach ($sections as $sec) {
+                $secType = strtoupper((string) ($sec['type'] ?? 'SCORE'));
+                foreach ((array) ($sec['items'] ?? []) as $idx => $it) {
+                    $itemId = (int) ($it['id'] ?? ($idx + 1));
+                    if ($itemId <= 0) {
+                        continue;
+                    }
+                    if ($isOperatorPreview && $secType === 'WEIGHTED_CHECKLIST') {
+                        $payloadJson = json_encode(['score' => 2]);
+                        $simulatedResponses[$itemId] = (object) [
+                            'score'              => 2,
+                            'evaluator_response' => $payloadJson,
+                            'reviewer_response'  => null,
+                            'hr_response'        => null,
+                        ];
+                    } elseif (! $isOperatorPreview && $secType === 'SCORE') {
+                        $payloadJson = json_encode(['score' => 3.00]);
+                        $simulatedResponses[$itemId] = (object) [
+                            'score'              => 3.00,
+                            'evaluator_response' => $payloadJson,
+                            'reviewer_response'  => null,
+                            'hr_response'        => null,
+                        ];
+                    }
+                }
+            }
+
             // Simulated appraisal payload for VIEW mode
             $viewData = [
                 'appraisal_id'         => 0,
@@ -710,12 +754,14 @@ class AppraisalTemplate extends BaseController
                 'user_mode'            => 'VIEW',
                 'has_reviewer'         => true,
                 'template_snapshot'    => $templateSnapshot,
-                'responses_by_item_id' => [],
+                'responses_by_item_id' => $simulatedResponses,
                 'appraisal'            => (object) [
                     'md_appraisal_id'   => 0,
-                    'final_score'       => 3.00,
+                    'final_score'       => $isOperatorPreview ? 10.00 : 3.00,
                     'status'            => 'PREVIEW',
                     'evaluator_comment' => '',
+                    'development_plan'  => '',
+                    'pass_to'           => '',
                     'reviewer_comment'  => '',
                 ],
                 'employee'             => [

@@ -25,6 +25,8 @@
                     <th style="width: 105px;" class="text-center">Peninjauan</th>
                     <th style="width: 105px;" class="text-center">Pembacaan</th>
                     <th style="width: 105px;" class="text-center">Intervensi HR</th>
+                    <th style="width: 105px;" class="text-center">Tgl Mulai Rekap Absen</th>
+                    <th style="width: 105px;" class="text-center">Tgl Akhir Rekap Absen</th>
                     <th style="width: 90px;" class="text-center">Status</th>
                     <th style="width: 130px;" class="text-center">Aksi</th>
                 </tr>
@@ -681,16 +683,16 @@
                 var dlRead = cycle.deadline_reading;
                 var dlOver = cycle.deadline_override;
                 if (dlFill && dlFill !== '-') {
-                    deadlineText += ' | Due Filling: ' + dlFill;
+                    deadlineText += ' | Pengisian: ' + dlFill;
                 }
                 if (dlRev && dlRev !== '-') {
-                    deadlineText += ' | Due Review: ' + dlRev;
+                    deadlineText += ' | Peninjauan: ' + dlRev;
                 }
                 if (dlRead && dlRead !== '-') {
-                    deadlineText += ' | Due Reading: ' + dlRead;
+                    deadlineText += ' | Pembacaan: ' + dlRead;
                 }
                 if (dlOver && dlOver !== '-') {
-                    deadlineText += ' | Due Override: ' + dlOver;
+                    deadlineText += ' | Masa Intervensi: ' + dlOver;
                 }
                 $('#prog_cycle_deadlines').text(deadlineText);
 

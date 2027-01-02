@@ -4,14 +4,15 @@
     $snapshot          = is_array($template_snapshot ?? null) ? $template_snapshot : ['template' => [], 'sections' => []];
     $is_operator       = isset($is_operator) ? (bool) $is_operator : appraisal_is_operator($snapshot);
     $formMode          = ! empty($is_preview) ? 'preview' : strtolower((string) ($user_mode ?? 'view'));
-    $isEmployeeReading = ($formMode === 'employee');
+    $isReadonlyView    = in_array($formMode, ['employee', 'view'], true);
+    $isViewOnly        = ($formMode === 'view');
 
     $this->setVar('template_snapshot', $snapshot);
     $this->setVar('is_operator', $is_operator);
-    $this->setVar('display_mode', $isEmployeeReading ? 'readonly' : 'edit');
-    $this->setVar('section_number', $isEmployeeReading ? 'V' : 'IV');
+    $this->setVar('display_mode', $isReadonlyView ? 'readonly' : 'edit');
+    $this->setVar('section_number', $isReadonlyView ? 'V' : 'IV');
 
-    if ($isEmployeeReading) {
+    if ($isReadonlyView) {
         $summary       = appraisal_extract_complete_summary($snapshot, $responses_by_item_id ?? [], $is_operator);
         $finalScoreVal = (float) ($appraisal->final_score ?? 0);
         $ratingMeta    = $is_operator
@@ -58,7 +59,7 @@
                     <?= $this->include('Views/masterdata/appraisal-reusable/_section_additional'); ?>
                 <?php endif; ?>
 
-                <?php if ($isEmployeeReading): ?>
+                <?php if ($isReadonlyView): ?>
                     <!-- 4. REKAP PENILAIAN (Final Report layout) -->
                     <?= $this->include('Views/masterdata/appraisal-reusable/_section_rekap'); ?>
                 <?php endif; ?>
@@ -66,13 +67,15 @@
                 <!-- 4 / 5. CATATAN & FEEDBACK EVALUATOR -->
                 <?= $this->include('Views/masterdata/appraisal-reusable/_section_feedback'); ?>
 
-                <?php if ($isEmployeeReading): ?>
+                <?php if ($isReadonlyView): ?>
                     <!-- 6. RINGKASAN SKOR AKHIR (Final Report layout) -->
                     <?= $this->include('Views/masterdata/appraisal-reusable/_section_final_score'); ?>
                 <?php endif; ?>
 
-                <!-- 5 / 7. KONFIRMASI & PENGAJUAN -->
-                <?= $this->include('Views/masterdata/appraisal-filling/fill_confirmation'); ?>
+                <?php if (! $isViewOnly): ?>
+                    <!-- 5 / 7. KONFIRMASI & PENGAJUAN -->
+                    <?= $this->include('Views/masterdata/appraisal-filling/fill_confirmation'); ?>
+                <?php endif; ?>
             </div>
         </div>
     </form>

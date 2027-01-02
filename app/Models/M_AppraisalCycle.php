@@ -19,6 +19,8 @@ class M_AppraisalCycle extends Model
         'deadline_review',
         'deadline_reading',
         'deadline_override',
+        'attendance_start_date',
+        'attendance_end_date',
         'status',
         'isactive',
         'created_by',

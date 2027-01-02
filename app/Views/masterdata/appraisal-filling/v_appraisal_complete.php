@@ -31,6 +31,8 @@
 
 <?= $this->include('Views/masterdata/appraisal-reusable/modal_score_comparison') ?>
 <?= $this->include('Views/masterdata/appraisal-reusable/modal_activity_feed') ?>
+<?= $this->include('Views/masterdata/appraisal-reusable/modal_attendance_summary') ?>
+
 <link rel="stylesheet" href="<?= base_url('form_appraisal_filling_style.css') ?>">
 
 <div class="card-body card-main ap-wrap ap-hide-page-toolbar pb-5">
@@ -42,21 +44,32 @@
                 <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Kembali ke Daftar Tugas
             </a>
         </div>
+        <?php
+            $isFinalReport   = (($appraisal->status ?? '') === \App\Models\M_Appraisal::STATUS_FINAL);
+            $canCompareScore = (($appraisal->status ?? '') !== \App\Models\M_Appraisal::STATUS_PENILAIAN) && (($appraisal->final_score ?? null) !== null);
+        ?>
         <div class="text-center flex-grow-1 mx-3">
-            <h5 class="ap-report-title" style="font-size: 16px; font-weight: 800; color: #0f172a; letter-spacing: 0.3px;">
-                Laporan Akhir Penilaian Evaluasi PA<?= $is_operator ? ' (Operator / Pelaksana)' : '' ?>
+            <h5 class="ap-report-title">
+                <?= $isFinalReport ? 'Laporan Akhir Penilaian Evaluasi PA' : 'Pratinjau Penilaian Evaluasi PA' ?><?= $is_operator ? ' (Operator / Pelaksana)' : '' ?>
             </h5>
         </div>
         <div class="d-flex align-items-center" style="gap: 8px;">
+            <?php if ($canCompareScore): ?>
             <button type="button" class="btn btn-sm btn-close-preview" onclick="showScoreComparisonModal('<?= (int) $appraisal_id ?>')">
                 <i class="fas fa-history mr-1" aria-hidden="true"></i> Riwayat Komparasi Skor
             </button>
+            <?php endif; ?>
             <button type="button" class="btn btn-sm btn-close-preview" onclick="showActivityFeedModal('<?= (int) $appraisal_id ?>')">
                 <i class="fas fa-stream mr-1" aria-hidden="true"></i> Riwayat Aktivitas
             </button>
+            <button type="button" class="btn btn-sm btn-close-preview" onclick="showAttendanceSummaryModal('<?= (int) $appraisal_id ?>')">
+                <i class="fas fa-user-clock mr-1" aria-hidden="true"></i> Rekap Absensi
+            </button>
+            <?php if ($isFinalReport): ?>
             <a href="<?= base_url('sas/penilaian/exportPDF/' . (int) $appraisal_id) ?>" target="_blank" class="btn btn-sm ap-btn-primary" style="height: 34px; padding: 4px 14px; border-radius: 4px; font-size: 13px; font-weight: 700;">
                 <i class="fas fa-file-pdf mr-1" aria-hidden="true"></i> Unduh PDF
             </a>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -89,6 +102,9 @@
 </div>
 
 <?= $this->include('Views/masterdata/appraisal-reusable/modal_audit_log') ?>
+<?= $this->include('Views/masterdata/appraisal-reusable/modal_attachment') ?>
+
+<script src="<?= base_url('custom/js/appraisal-attachment-modal.js') ?>"></script>
 
 <script>
 (function () {

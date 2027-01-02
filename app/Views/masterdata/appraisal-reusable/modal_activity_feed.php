@@ -54,25 +54,13 @@
         text-transform: uppercase;
         border: 1px solid transparent;
     }
-    #modal_activity_feed .ap-feed-badge.is-info {
-        background: #e0f2fe;
-        color: #0369a1;
-        border-color: #bae6fd;
-    }
-    #modal_activity_feed .ap-feed-badge.is-warning {
-        background: #fef3c7;
-        color: #92400e;
-        border-color: #fde68a;
-    }
-    #modal_activity_feed .ap-feed-badge.is-success {
-        background: #dcfce7;
-        color: #166534;
-        border-color: #bbf7d0;
-    }
+    #modal_activity_feed .ap-feed-badge.is-info,
+    #modal_activity_feed .ap-feed-badge.is-warning,
+    #modal_activity_feed .ap-feed-badge.is-success,
     #modal_activity_feed .ap-feed-badge.is-secondary {
         background: #f1f5f9;
         color: #334155;
-        border-color: #cbd5e1;
+        border: 1.5px solid #64748b;
     }
     #modal_activity_feed .ap-feed-meta {
         display: flex;

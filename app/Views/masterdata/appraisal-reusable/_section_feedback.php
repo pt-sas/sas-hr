@@ -4,6 +4,7 @@
     $sectionNum  = $section_number ?? 'IV';
     $evalComment = $evaluator_comment ?? ($appraisal->evaluator_comment ?? '');
     $devPlan     = $development_plan ?? ($appraisal->development_plan ?? '');
+    $passTo      = $pass_to ?? ($appraisal->pass_to ?? '');
     $empComment  = $appraisal->employee_comment ?? '';
     $isEditable  = ($displayMode === 'edit') && in_array($userMode, ['EVALUATOR', 'REVIEWER', 'HR'], true);
 ?>
@@ -15,7 +16,7 @@
     <div class="ap-card-body<?= $displayMode !== 'edit' ? ' p-0' : '' ?>">
         <?php if ($isEditable): ?>
             <div class="form-group mb-3">
-                <label class="font-weight-bold" for="evaluator_comment">
+                <label for="evaluator_comment">
                     1. Apakah kompetensi yang paling menonjol dan sudah baik dari karyawan yang bersangkutan?
                 </label>
                 <textarea class="form-control ap-textarea"
@@ -25,8 +26,8 @@
                           placeholder="Tuliskan apresiasi, kelebihan, atau kompetensi yang paling menonjol..."><?= esc($evalComment) ?></textarea>
             </div>
 
-            <div class="form-group mb-0">
-                <label class="font-weight-bold" for="development_plan">
+            <div class="form-group mb-3">
+                <label for="development_plan">
                     2. Apakah kompetensi yang masih perlu ditingkatkan dari karyawan yang bersangkutan?
                 </label>
                 <textarea class="form-control ap-textarea"
@@ -34,6 +35,17 @@
                           id="development_plan"
                           rows="3"
                           placeholder="Tuliskan aspek yang perlu ditingkatkan, arahan, atau rencana pengembangan..."><?= esc($devPlan) ?></textarea>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="pass_to">
+                    3. Catatan untuk Diteruskan
+                </label>
+                <textarea class="form-control ap-textarea"
+                          name="pass_to"
+                          id="pass_to"
+                          rows="3"
+                          placeholder="Tuliskan catatan atau informasi yang perlu diteruskan..."><?= esc($passTo) ?></textarea>
             </div>
         <?php else: ?>
             <div class="ap-feedback-section">
@@ -50,6 +62,13 @@
                             2. Apakah kompetensi yang masih perlu ditingkatkan dari karyawan yang bersangkutan?
                         </div>
                         <div class="ap-feedback-block"><?= ! empty($devPlan) ? esc(trim($devPlan)) : '<span class="text-muted font-italic">(Tidak ada catatan)</span>' ?></div>
+                    </div>
+
+                    <div class="ap-feedback-item">
+                        <div class="ap-feedback-q">
+                            3. Catatan untuk Diteruskan
+                        </div>
+                        <div class="ap-feedback-block"><?= ! empty($passTo) ? esc(trim($passTo)) : '<span class="text-muted font-italic">(Tidak ada catatan)</span>' ?></div>
                     </div>
                 </div>
 

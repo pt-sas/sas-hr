@@ -33,7 +33,7 @@
             <span class="ap-category-badge">Ya / Tidak</span>
         </div>
         <?php if ($displayMode === 'edit'): ?>
-            <span class="text-muted font-weight-bold" style="font-size: 13px;">*Beri tanda centang pada perilaku yang ditunjukkan</span>
+            <span class="text-danger font-weight-bold" style="font-size: 13px;">*Beri tanda centang pada perilaku yang ditunjukkan</span>
         <?php endif; ?>
     </div>
 
@@ -100,7 +100,7 @@
                                             </td>
                                             <td class="text-center align-middle">
                                                 <?php if (! empty($bAct['eval_checked'])): ?>
-                                                    <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                                    <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                                 <?php else: ?>
                                                     <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                                 <?php endif; ?>
@@ -108,9 +108,9 @@
                                             <td class="text-center align-middle">
                                                 <?php if ($bAct['reviewer_checked'] !== null): ?>
                                                     <?php if (! empty($bAct['reviewer_checked'])): ?>
-                                                        <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                                        <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                                     <?php elseif (! empty($bAct['is_overridden'])): ?>
-                                                        <span style="color: #dc2626; font-weight: 800; font-size: 13px; background: #fef2f2; border: 1.5px solid #fecaca; padding: 3px 10px; border-radius: 4px;">&times;</span>
+                                                        <span class="ap-compare-cross" role="img" aria-label="Tidak"></span>
                                                     <?php else: ?>
                                                         <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                                     <?php endif; ?>
@@ -121,7 +121,7 @@
                                             <td class="text-center align-middle">
                                                 <?php if (isset($bAct['hr_checked']) && $bAct['hr_checked'] !== null): ?>
                                                     <?php if (! empty($bAct['hr_checked'])): ?>
-                                                        <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                                        <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                                     <?php else: ?>
                                                         <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                                     <?php endif; ?>
@@ -144,7 +144,7 @@
                                         <td><div class="ap-action-text text-muted font-italic">Indikator umum</div></td>
                                         <td class="text-center align-middle">
                                             <?php if (! empty($singleAct['eval_checked'])): ?>
-                                                <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                                <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                             <?php else: ?>
                                                 <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                             <?php endif; ?>
@@ -152,9 +152,9 @@
                                         <td class="text-center align-middle">
                                             <?php if (isset($singleAct['reviewer_checked']) && $singleAct['reviewer_checked'] !== null): ?>
                                                 <?php if (! empty($singleAct['reviewer_checked'])): ?>
-                                                    <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                                    <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                                 <?php elseif (! empty($singleAct['is_overridden'])): ?>
-                                                    <span style="color: #dc2626; font-weight: 800; font-size: 13px; background: #fef2f2; border: 1.5px solid #fecaca; padding: 3px 10px; border-radius: 4px;">&times;</span>
+                                                    <span class="ap-compare-cross" role="img" aria-label="Tidak"></span>
                                                 <?php else: ?>
                                                     <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                                 <?php endif; ?>
@@ -165,7 +165,7 @@
                                         <td class="text-center align-middle">
                                             <?php if (isset($singleAct['hr_checked']) && $singleAct['hr_checked'] !== null): ?>
                                                 <?php if (! empty($singleAct['hr_checked'])): ?>
-                                                    <span style="color: #16a34a; font-weight: 800; font-size: 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; padding: 3px 10px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">&check;</span>
+                                                    <span class="ap-compare-check" role="img" aria-label="Ya"></span>
                                                 <?php else: ?>
                                                     <span class="text-muted" style="font-size: 13px; font-weight: 600;">&mdash;</span>
                                                 <?php endif; ?>
@@ -246,7 +246,7 @@
 
                                         <td class="<?= $displayMode === 'readonly' ? 'text-center align-middle' : 'ap-check-cell' ?>">
                                             <?php if ($displayMode === 'readonly'): ?>
-                                                <input type="checkbox" <?= $isActionChecked ? 'checked' : '' ?> disabled aria-label="<?= esc($ka) ?>" style="width: 18px; height: 18px; cursor: default; accent-color: #2563eb;">
+                                                <span class="<?= $isActionChecked ? 'ap-compare-check' : 'ap-compare-unchecked' ?>" role="img" aria-label="<?= esc($ka) ?>: <?= $isActionChecked ? 'Ya' : 'Tidak' ?>"></span>
                                             <?php else: ?>
                                                 <div class="custom-control custom-checkbox">
                                                     <input type="checkbox"
@@ -282,7 +282,7 @@
                                     </td>
                                     <td class="<?= $displayMode === 'readonly' ? 'text-center align-middle' : 'ap-check-cell' ?>">
                                         <?php if ($displayMode === 'readonly'): ?>
-                                            <input type="checkbox" <?= $isProven ? 'checked' : '' ?> disabled aria-label="<?= esc($bTitle) ?>" style="width: 22px; height: 22px; cursor: default; accent-color: #0284c7;">
+                                            <span class="<?= $isProven ? 'ap-compare-check' : 'ap-compare-unchecked' ?>" role="img" aria-label="<?= esc($bTitle) ?>: <?= $isProven ? 'Ya' : 'Tidak' ?>"></span>
                                         <?php else: ?>
                                             <div class="custom-control custom-checkbox">
                                                 <input type="checkbox"

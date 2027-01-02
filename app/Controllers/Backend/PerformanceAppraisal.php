@@ -558,11 +558,12 @@ class PerformanceAppraisal extends BaseController
                     helper('appraisal_view');
                     $numScore   = (float) $val['final_score'];
                     $rowGroup   = strtoupper((string) ($val['template_target_group'] ?? 'PERMANENT'));
-                    $scoreColor = appraisal_rating_meta($numScore, $rowGroup === 'OPERATOR')['text_class'];
+                    $ratingMeta = appraisal_rating_meta($numScore, $rowGroup === 'OPERATOR');
+                    $scoreColor = $ratingMeta['text_class'];
                     $scoreCol .= '<span class="font-weight-bold ' . $scoreColor . '">' . $score . '</span>';
                     if (!empty($rating) && $rating !== '-') {
-                        $shortRating = esc(explode('(', $rating)[0]);
-                        $scoreCol .= ' <span class="text-muted font-weight-normal">&ndash; ' . trim($shortRating) . '</span>';
+                        $shortRating = esc(trim(explode('(', $rating)[0]));
+                        $scoreCol .= ' <span class="badge ml-1" style="' . $ratingMeta['pill_style'] . 'font-size:11px;font-weight:700;padding:3px 7px;border-radius:4px;">' . $shortRating . '</span>';
                     }
                 } else {
                     $scoreCol .= '<span class="text-muted">-</span>';

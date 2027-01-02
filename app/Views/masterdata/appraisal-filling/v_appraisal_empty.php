@@ -3,8 +3,9 @@
 <?= $this->section('content'); ?>
 
 <style>
-    /* Hide template Add New button since appraisals are cycle-generated */
-    .card-header .new_form { display: none !important; }
+    /* Hide template Add New button & filter card since appraisals are cycle-generated */
+    .card-header .new_form,
+    .filter_page { display: none !important; }
 </style>
 
 <div class="card-body card-main py-5">

@@ -10,6 +10,7 @@ use App\Models\M_EmpBranch;
 use App\Models\M_Employee;
 use App\Services\BaseServices;
 use App\Models\M_Absent;
+use App\Models\M_AbsentDetail;
 use App\Models\M_Holiday;
 use App\Models\M_WorkDetail;
 
@@ -215,5 +216,117 @@ class AttendanceServices extends BaseServices
         }
 
         return $result;
+    }
+
+    public function getSummaryCategories():array{
+        $mAbsent = new M_Absent($this->request);
+
+        return [
+            ['group' => 'KETIDAKHADIRAN',   'key' => 'sakit',        'label' => 'Sakit',             'submissiontype' => $mAbsent->Pengajuan_Sakit],
+            ['group' => 'KETIDAKHADIRAN',   'key' => 'cuti',         'label' => 'Cuti',              'submissiontype' => $mAbsent->Pengajuan_Cuti],
+            ['group' => 'KETIDAKHADIRAN',   'key' => 'ijin',         'label' => 'Ijin',              'submissiontype' => $mAbsent->Pengajuan_Ijin],
+            ['group' => 'KETIDAKHADIRAN',   'key' => 'ijin_resmi',   'label' => 'Ijin Resmi',        'submissiontype' => $mAbsent->Pengajuan_Ijin_Resmi],
+            ['group' => 'KETIDAKHADIRAN',   'key' => 'alpa',         'label' => 'Alpa',              'submissiontype' => $mAbsent->Pengajuan_Alpa],
+            ['group' => 'KETIDAKHADIRAN',   'key' => 'penugasan',    'label' => 'Penugasan',         'submissiontype' => $mAbsent->Pengajuan_Penugasan],
+            ['group' => 'TANPA KETERANGAN', 'key' => 'tk_full',      'label' => 'TK 1 Hari',         'submissiontype' => $mAbsent->Pengajuan_Tugas_Kantor],
+            ['group' => 'TANPA KETERANGAN', 'key' => 'tk_half',      'label' => 'TK 1/2 Hari',       'submissiontype' => $mAbsent->Pengajuan_Tugas_Kantor_setengah_Hari],
+            ['group' => 'KEDISIPLINAN',     'key' => 'telat_lt_30',  'label' => 'Telat < 30 menit',  'late' => 'short'],
+            ['group' => 'KEDISIPLINAN',     'key' => 'telat_gt_30',  'label' => 'Telat > 30 menit',  'late' => 'long'],
+            ['group' => 'KEDISIPLINAN',     'key' => 'pulang_cepat', 'label' => 'Pulang Cepat',      'submissiontype' => $mAbsent->Pengajuan_Pulang_Cepat],
+            ['group' => 'KEDISIPLINAN',     'key' => 'lupa_masuk',   'label' => 'Lupa Absen Masuk',  'submissiontype' => $mAbsent->Pengajuan_Lupa_Absen_Masuk],
+            ['group' => 'KEDISIPLINAN',     'key' => 'lupa_pulang',  'label' => 'Lupa Absen Pulang', 'submissiontype' => $mAbsent->Pengajuan_Lupa_Absen_Pulang],
+        ];
+    }
+
+    public function getSummaryMatrix(array $employeeIds, string $startDate, string $endDate):array {
+        $mAbsent = new M_Absent($this->request);
+        $mHoliday = new M_Holiday($this->request);
+
+        // Build the date label
+        $monthNamesId = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+            5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+            9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+
+        $startDt = new \DateTime(date('Y-m-01', strtotime($startDate)));
+        $endDt   = new \DateTime(date('Y-m-01', strtotime($endDate)));
+
+        if ($startDt > $endDt) {
+            [$startDt, $endDt] = [$endDt, $startDt];
+        }
+
+        $months = [];
+        $cursor = clone $startDt;
+        while ($cursor <= $endDt) {
+            $mNum = (int) $cursor->format('n');
+            $months[] = [
+                'key'   => $cursor->format('m-Y'),
+                'label' => $monthNamesId[$mNum] . ' ' . $cursor->format('y'),
+            ];
+            $cursor->modify('+1 month');
+            if (count($months) >= 12) {
+                break;
+            }
+        }
+
+        $startM = $monthNamesId[(int) $startDt->format('n')];
+        $endM   = $monthNamesId[(int) $endDt->format('n')];
+        if ($startDt->format('Y-m') == $endDt->format('Y-m')) {
+            $periodLabel = $startM . ' ' . $startDt->format('Y');
+        } elseif ($startDt->format('Y') === $endDt->format('Y')) {
+            $periodLabel = $startM . ' - ' . $endM . ' ' . $endDt->format('Y');
+        } else {
+            $periodLabel = $startM . ' ' . $startDt->format('Y') . ' - ' . $endM . ' ' . $endDt->format('Y');
+        }
+        
+        $categories    = $this->getSummaryCategories();
+        $holidayList   = $mHoliday->getHolidayDate();
+        $holidayFilter = ! empty($holidayList) ? "AND DATE(v_attendance.date) NOT IN ('" . implode("','", $holidayList) . "')" : '';
+        $matrix = [];
+
+        foreach ($employeeIds as $rawEmpId) {
+            $employeeId = (int) $rawEmpId;
+
+            foreach ($months as $m) {
+                $periode = $m['key'];
+                foreach ($categories as $cat) {
+                    if (isset($cat['submissiontype'])) {
+                        $where = "v_all_submission.md_employee_id = {$employeeId}
+                                AND v_all_submission.isagree = '{$this->LINESTATUS_Disetujui}'
+                                AND DATE_FORMAT(v_all_submission.date, '%m-%Y') = '{$periode}'
+                                AND v_all_submission.submissiontype = {$cat['submissiontype']}";
+                        $count = count($mAbsent->getAllSubmission($where)->getResult());
+                    } else {
+                        $where = ($cat['late'] === 'short')
+                            ? "(v_attendance.clock_in >= COALESCE(ADDTIME(mwd.startwork, '00:01:00'), '08:01:00')
+                                AND v_attendance.clock_in < COALESCE(ADDTIME(mwd.startwork, '00:31:00'), '08:31:00'))"
+                            : "v_attendance.clock_in >= COALESCE(ADDTIME(mwd.startwork, '00:31:00'), '08:31:00')";
+                        $where .= " AND v_attendance.md_employee_id = {$employeeId}
+                                    AND DATE_FORMAT(v_attendance.date, '%m-%Y') = '{$periode}'
+                                    {$holidayFilter}
+                                    AND mwd.md_work_detail_id IS NOT NULL
+                                    AND NOT EXISTS (
+                                        SELECT 1
+                                        FROM trx_absent a
+                                        LEFT JOIN trx_absent_detail ad ON a.trx_absent_id = ad.trx_absent_id
+                                        WHERE a.md_employee_id = {$employeeId}
+                                            AND a.submissiontype = {$mAbsent->Pengajuan_Tugas_Kantor_setengah_Hari}
+                                            AND ad.isagree = '{$this->LINESTATUS_Disetujui}'
+                                            AND DATE(ad.date) = DATE(v_attendance.date)
+                                            AND TIME_FORMAT(a.startdate, '%H:%i') <= '12:00'
+                                    )";
+                        $count = count($this->model->getAttendance($where)->getResult());
+                    }
+                    $matrix[$employeeId][$periode][$cat['key']] = $count;
+                }
+            }
+        }
+        return [
+            'period_label' => $periodLabel,
+            'months' => $months,
+            'categories' => $categories,
+            'matrix' => $matrix
+        ];
     }
 }
